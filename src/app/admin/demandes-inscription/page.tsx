@@ -246,21 +246,46 @@ async function approuver(id: string) {
           to: demande.emailParent,
           subject: 'Inscription validée — Identifiants de connexion',
           html: `
-            <div style="font-family: sans-serif; max-width: 600px; margin: 0 auto;">
-              <h2>Inscription validée !</h2>
-              <p>Le compte de <strong>${demande.prenom} ${demande.nom}</strong> a été créé et inscrit en <strong>${classe!.nom}</strong>.</p>
+  <div style="font-family: sans-serif; max-width: 600px; margin: 0 auto; padding: 20px;">
+    <h2 style="color: #1e40af;">Inscription validée !</h2>
+    <p>Le compte de <strong>${demande.prenom} ${demande.nom}</strong> a été créé et inscrit en <strong>${classe!.nom}</strong>.</p>
 
-              <h3>👦 Élève</h3>
-              <p><strong>Email :</strong> ${demande.emailEleve}<br/>
-              <strong>Mot de passe :</strong> ${mdpEleve}</p>
+    <h3 style="color: #1e40af; margin-top: 24px;">👦 Élève</h3>
+    <p>
+      <strong>Email :</strong> ${demande.emailEleve}<br/>
+      <strong>Mot de passe :</strong> ${mdpEleve}
+    </p>
 
-              <h3>👨‍👩‍👦 Parent</h3>
-              <p><strong>Email :</strong> ${demande.emailParent}<br/>
-              <strong>Mot de passe :</strong> ${mdpParent}</p>
+    <h3 style="color: #1e40af; margin-top: 24px;">👨‍👩‍👦 Parent</h3>
+    <p>
+      <strong>Email :</strong> ${demande.emailParent}<br/>
+      <strong>Mot de passe :</strong> ${mdpParent}
+    </p>
 
-              <p>Connectez-vous sur <a href="${appUrl}/login">${appUrl}/login</a></p>
-            </div>
-          `,
+    <p style="margin-top: 24px;">
+      Connectez-vous sur <a href="${appUrl}/login">${appUrl}/login</a>
+    </p>
+
+    <!-- ⭐ NOUVEAU MESSAGE -->
+    <div style="background: #fef3c7; border-left: 4px solid #f59e0b; padding: 16px; margin: 24px 0; border-radius: 8px;">
+      <p style="margin: 0 0 8px 0; font-weight: bold; color: #92400e;">
+        ⚠️ Action requise
+      </p>
+      <p style="margin: 0; color: #78350f;">
+        Merci de contacter l'école <strong>le plus rapidement possible</strong> pour 
+        <strong>terminer l'inscription</strong> et finaliser le dossier de votre enfant.
+      </p>
+      <p style="margin: 8px 0 0 0; color: #78350f;">
+        Sans cette étape, l'inscription ne sera pas complète.
+      </p>
+    </div>
+
+    <p style="color: #6b7280; font-size: 14px; margin-top: 32px;">
+      Cordialement,<br/>
+      L'administration de l'école
+    </p>
+  </div>
+`,
         });
       }
     } catch (e) {
