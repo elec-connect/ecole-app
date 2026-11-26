@@ -3,36 +3,38 @@
 import { useState, useEffect } from 'react';
 import Link from 'next/link';
 
-const NIVEAUX = [
-  // Primaire
-  { value: '1ere_primaire', label: '1ère année primaire' },
-  { value: '2eme_primaire', label: '2ème année primaire' },
-  { value: '3eme_primaire', label: '3ème année primaire' },
-  { value: '4eme_primaire', label: '4ème année primaire' },
-  { value: '5eme_primaire', label: '5ème année primaire' },
-  { value: '6eme_primaire', label: '6ème année primaire' },
-  // Secondaire
-  { value: '7eme', label: '7ème année' },
-  { value: '8eme', label: '8ème année' },
-  { value: '9eme', label: '9ème année' },
-  { value: '1ere', label: '1ère année sec.' },
-  { value: '2eme', label: '2ème année sec.' },
-  { value: '3eme', label: '3ème année sec.' },
-  { value: '4eme', label: '4ème année sec.' },
+type Niveau = { id: string; code: string; nom: string; ordre: number; actif: boolean };
+
+// ⚠️ Fallback utilisé uniquement si /api/niveaux échoue
+const NIVEAUX_FALLBACK: Niveau[] = [
+  { id: 'fb-1ere_primaire', code: '1ere_primaire', nom: '1ère primaire', ordre: 1, actif: true },
+  { id: 'fb-2eme_primaire', code: '2eme_primaire', nom: '2ème primaire', ordre: 2, actif: true },
+  { id: 'fb-3eme_primaire', code: '3eme_primaire', nom: '3ème primaire', ordre: 3, actif: true },
+  { id: 'fb-4eme_primaire', code: '4eme_primaire', nom: '4ème primaire', ordre: 4, actif: true },
+  { id: 'fb-5eme_primaire', code: '5eme_primaire', nom: '5ème primaire', ordre: 5, actif: true },
+  { id: 'fb-6eme_primaire', code: '6eme_primaire', nom: '6ème primaire', ordre: 6, actif: true },
+  { id: 'fb-7eme', code: '7eme', nom: '7ème', ordre: 7, actif: true },
+  { id: 'fb-8eme', code: '8eme', nom: '8ème', ordre: 8, actif: true },
+  { id: 'fb-9eme', code: '9eme', nom: '9ème', ordre: 9, actif: true },
+  { id: 'fb-1ere', code: '1ere', nom: '1ère', ordre: 10, actif: true },
+  { id: 'fb-2eme', code: '2eme', nom: '2ème', ordre: 11, actif: true },
+  { id: 'fb-3eme', code: '3eme', nom: '3ème', ordre: 12, actif: true },
+  { id: 'fb-4eme', code: '4eme', nom: '4ème', ordre: 13, actif: true },
 ];
 
 const SUFFIXES = ['A', 'B', 'C', 'D', 'E'];
 
 export default function ClassesPage() {
   const [classes, setClasses] = useState<any[]>([]);
+  const [niveaux, setNiveaux] = useState<Niveau[]>([]);
   const [loading, setLoading] = useState(true);
-  
+
   // États du formulaire
   const [niveau, setNiveau] = useState('');
   const [suffixe, setSuffixe] = useState('');
   const [anneeScolaire, setAnneeScolaire] = useState('2026-2027');
   const [profPrincipalId, setProfPrincipalId] = useState('');
-  
+
   const [professeurs, setProfesseurs] = useState<any[]>([]);
   const [message, setMessage] = useState('');
   const [generating, setGenerating] = useState(false);
@@ -45,15 +47,30 @@ export default function ClassesPage() {
   async function fetchData() {
     setLoading(true);
     try {
-      const [resClasses, resProfs] = await Promise.all([
+      const [resClasses, resProfs, resNiveaux] = await Promise.all([
         fetch('/api/classes'),
-        fetch('/api/utilisateurs?role=PROFESSEUR')
+        fetch('/api/utilisateurs?role=PROFESSEUR'),
+        fetch('/api/niveaux'),
       ]);
-      
+
       if (resClasses.ok) setClasses(await resClasses.json());
       if (resProfs.ok) setProfesseurs(await resProfs.json());
+
+      // ⭐ Chargement des niveaux (avec fallback)
+      if (resNiveaux.ok) {
+        const data: Niveau[] = await resNiveaux.json();
+        if (Array.isArray(data) && data.length > 0) {
+          setNiveaux([...data].sort((a, b) => (a.ordre ?? 0) - (b.ordre ?? 0)));
+        } else {
+          setNiveaux(NIVEAUX_FALLBACK);
+        }
+      } else {
+        console.warn('[classes] API /api/niveaux vide, fallback utilisé');
+        setNiveaux(NIVEAUX_FALLBACK);
+      }
     } catch (e) {
       console.error(e);
+      setNiveaux(NIVEAUX_FALLBACK);
     } finally {
       setLoading(false);
     }
@@ -66,7 +83,9 @@ export default function ClassesPage() {
       return;
     }
 
-    const niveauLabel = NIVEAUX.find(n => n.value === niveau)?.label.split(' ')[0] || niveau;
+    // ⭐ Utiliser le nom du niveau (dynamique) pour construire le nom de classe
+    const niveauObj = niveaux.find((n) => n.code === niveau);
+    const niveauLabel = niveauObj?.nom.split(' ')[0] || niveau;
     const nomComplet = `${niveauLabel} ${suffixe}`;
 
     const res = await fetch('/api/classes', {
@@ -125,7 +144,7 @@ export default function ClassesPage() {
   async function supprimerTout() {
     if (!confirm('⚠️ ATTENTION : Supprimer TOUTES les classes ? Cette action est irréversible et supprimera aussi les inscriptions liées.')) return;
     if (!confirm('Dernière confirmation : Toutes les classes seront définitivement supprimées. Confirmer ?')) return;
-    
+
     setLoading(true);
     try {
       const res = await fetch('/api/classes?all=true', { method: 'DELETE' });
@@ -174,7 +193,6 @@ export default function ClassesPage() {
           {generating ? '⏳ Génération...' : '⚡ Générer les 5 classes par niveau'}
         </button>
 
-        {/* ⭐ NOUVEAU : Lien vers la page d'affectation */}
         <Link
           href="/admin/classes/affectation"
           className="bg-blue-600 text-white px-4 py-2 rounded-lg hover:bg-blue-700 text-sm font-medium"
@@ -194,7 +212,7 @@ export default function ClassesPage() {
           <span className="text-gray-500">
             {nbNonVides} avec élèves · {nbVides} vides
           </span>
-          
+
           <label className="flex items-center gap-2 cursor-pointer">
             <input
               type="checkbox"
@@ -211,18 +229,21 @@ export default function ClassesPage() {
       <div className="bg-white p-6 rounded-xl shadow-sm border border-gray-100">
         <h2 className="font-semibold text-lg mb-4">➕ Nouvelle classe (manuelle)</h2>
         <form onSubmit={creerClasse} className="grid grid-cols-1 md:grid-cols-4 gap-4 items-end">
-          
+
           <div>
             <label className="block text-sm font-medium text-gray-700 mb-1">Niveau</label>
             <select
               value={niveau}
               onChange={(e) => setNiveau(e.target.value)}
               required
-              className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none bg-white"
+              disabled={niveaux.length === 0}
+              className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none bg-white disabled:opacity-50"
             >
-              <option value="">Sélectionner un niveau</option>
-              {NIVEAUX.map((n) => (
-                <option key={n.value} value={n.value}>{n.label}</option>
+              <option value="">
+                {niveaux.length === 0 ? 'Chargement des niveaux...' : 'Sélectionner un niveau'}
+              </option>
+              {niveaux.map((n) => (
+                <option key={n.id} value={n.code}>{n.nom}</option>
               ))}
             </select>
           </div>
@@ -268,9 +289,10 @@ export default function ClassesPage() {
           </div>
 
           <div className="md:col-span-4 flex justify-end">
-             <button
+            <button
               type="submit"
-              className="bg-blue-600 text-white px-6 py-2 rounded-lg font-medium hover:bg-blue-700 transition"
+              disabled={niveaux.length === 0}
+              className="bg-blue-600 text-white px-6 py-2 rounded-lg font-medium hover:bg-blue-700 transition disabled:opacity-50"
             >
               Créer la classe
             </button>
@@ -306,6 +328,9 @@ export default function ClassesPage() {
             ) : (
               classesFiltrees.map((c) => {
                 const nbEleves = c._count?.inscriptions || c.inscriptions?.length || 0;
+                // ⭐ Afficher le nom du niveau via le code (fallback sur c.niveau legacy)
+                const niveauAffichage =
+                  niveaux.find((n) => n.code === c.niveau)?.nom || c.niveau;
                 return (
                   <tr key={c.id} className="border-b last:border-0 hover:bg-gray-50">
                     <td className="p-4 font-medium text-gray-900">
@@ -316,7 +341,7 @@ export default function ClassesPage() {
                         </span>
                       )}
                     </td>
-                    <td className="p-4 text-gray-600">{c.niveau}</td>
+                    <td className="p-4 text-gray-600">{niveauAffichage}</td>
                     <td className="p-4 text-gray-600">{c.anneeScolaire}</td>
                     <td className="p-4 text-gray-600">
                       {c.professeurPrincipal ? `${c.professeurPrincipal.prenom} ${c.professeurPrincipal.nom}` : '—'}

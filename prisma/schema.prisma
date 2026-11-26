@@ -7,6 +7,10 @@ datasource db {
   url      = env("DATABASE_URL")
 }
 
+// ============================================================
+// ENUMS
+// ============================================================
+
 enum Role {
   SUPER_ADMIN
   ADMIN
@@ -61,12 +65,20 @@ enum StatutSeance {
   REJETEE
 }
 
+// ============================================================
+// CONFIGURATION
+// ============================================================
+
 model Configuration {
   id          String   @id @default("singleton")
   donnees     String
   updatedAt   DateTime @updatedAt
   updatedById String?
 }
+
+// ============================================================
+// UTILISATEURS
+// ============================================================
 
 model User {
   id          String   @id @default(cuid())
@@ -115,13 +127,34 @@ model ParentEleve {
   @@unique([parentId, eleveId])
 }
 
+// ============================================================
+// STRUCTURE PÉDAGOGIQUE
+// ============================================================
+
+model Niveau {
+  id        String   @id @default(cuid())
+  nom       String   @unique
+  code      String   @unique
+  ordre     Int      @default(0)
+  actif     Boolean  @default(true)
+  createdAt DateTime @default(now())
+
+  classes  Classe[]
+  demandes DemandeInscription[]
+
+  @@index([actif, ordre])
+  @@index([ordre])
+}
+
 model Classe {
   id                    String @id @default(cuid())
   nom                   String
-  niveau                String
+  niveau                String   // ⚠️ LEGACY : code du niveau (ex: "7eme"). Sera supprimé après migration vers niveauId.
   anneeScolaire         String
   professeurPrincipalId String?
+  niveauId              String?
 
+  niveauRef           Niveau?         @relation(fields: [niveauId], references: [id])
   professeurPrincipal User?           @relation("ProfPrincipal", fields: [professeurPrincipalId], references: [id])
   inscriptions        Inscription[]
   cours               Cours[]
@@ -129,6 +162,7 @@ model Classe {
   annonces            Annonce[]
 
   @@unique([nom, anneeScolaire])
+  @@index([niveauId])
 }
 
 model Matiere {
@@ -179,10 +213,10 @@ model Cours {
   heureFin     String
   salleId      String?
 
-  classe      Classe         @relation(fields: [classeId], references: [id], onDelete: Cascade)
-  matiere     Matiere        @relation(fields: [matiereId], references: [id])
-  professeur  User           @relation("ProfCours", fields: [professeurId], references: [id])
-  salle       Salle?         @relation(fields: [salleId], references: [id])
+  classe      Classe          @relation(fields: [classeId], references: [id], onDelete: Cascade)
+  matiere     Matiere         @relation(fields: [matiereId], references: [id])
+  professeur  User            @relation("ProfCours", fields: [professeurId], references: [id])
+  salle       Salle?          @relation(fields: [salleId], references: [id])
   presences   Presence[]
   devoirs     Devoir[]
   evaluations Evaluation[]
@@ -207,6 +241,10 @@ model Inscription {
   @@index([classeId, anneeScolaire])
   @@index([etudiantId, anneeScolaire])
 }
+
+// ============================================================
+// VIE SCOLAIRE
+// ============================================================
 
 model Presence {
   id         String         @id @default(cuid())
@@ -271,6 +309,10 @@ model Devoir {
   cours Cours @relation(fields: [coursId], references: [id], onDelete: Cascade)
 }
 
+// ============================================================
+// COMMUNICATION
+// ============================================================
+
 model Message {
   id             String   @id @default(cuid())
   expediteurId   String
@@ -287,6 +329,39 @@ model Message {
   @@index([expediteurId, createdAt])
 }
 
+model Notification {
+  id             String   @id @default(cuid())
+  type           String
+  message        String
+  lien           String?
+  lu             Boolean  @default(false)
+  destinataireId String
+  destinataire   User     @relation("NotificationDestinataire", fields: [destinataireId], references: [id], onDelete: Cascade)
+  createdAt      DateTime @default(now())
+
+  @@index([destinataireId, lu])
+}
+
+model Annonce {
+  id           String    @id @default(cuid())
+  titre        String
+  contenu      String
+  type         String    @default("INFO")
+  classeId     String
+  professeurId String
+  createdAt    DateTime  @default(now())
+  expireLe     DateTime?
+
+  classe     Classe @relation(fields: [classeId], references: [id], onDelete: Cascade)
+  professeur User   @relation("AnnoncesProf", fields: [professeurId], references: [id], onDelete: Cascade)
+
+  @@index([classeId, createdAt])
+}
+
+// ============================================================
+// ADMINISTRATION
+// ============================================================
+
 model Archive {
   id            String   @id @default(cuid())
   anneeScolaire String
@@ -302,38 +377,30 @@ model Archive {
 }
 
 model DemandeInscription {
-  id            String        @id @default(cuid())
-  nom           String
-  prenom        String
-  emailEleve    String
-  emailParent   String
-  nomParent     String
-  prenomParent  String
-  telephone     String?
-  niveauDemande String
-  statut        StatutDemande @default(EN_ATTENTE)
-  motifRejet    String?
-  createdAt     DateTime      @default(now())
-  updatedAt     DateTime      @updatedAt
+  id              String        @id @default(cuid())
+  nom             String
+  prenom          String
+  emailEleve      String
+  emailParent     String
+  nomParent       String
+  prenomParent    String
+  telephone       String?
+  niveauDemande   String        // ⚠️ LEGACY : snapshot du texte saisi (ne pas utiliser pour des jointures)
+  statut          StatutDemande @default(EN_ATTENTE)
+  motifRejet      String?
+  createdAt       DateTime      @default(now())
+  updatedAt       DateTime      @updatedAt
 
-  etudiantId String?
-  etudiant   User? @relation("DemandeInscriptionEtudiant", fields: [etudiantId], references: [id])
+  etudiantId      String?
+  etudiant        User? @relation("DemandeInscriptionEtudiant", fields: [etudiantId], references: [id])
 
-  parentId String?
-  parent   User? @relation("DemandeInscriptionParent", fields: [parentId], references: [id])
-}
+  parentId        String?
+  parent          User? @relation("DemandeInscriptionParent", fields: [parentId], references: [id])
 
-model Notification {
-  id             String   @id @default(cuid())
-  type           String
-  message        String
-  lien           String?
-  lu             Boolean  @default(false)
-  destinataireId String
-  destinataire   User     @relation("NotificationDestinataire", fields: [destinataireId], references: [id], onDelete: Cascade)
-  createdAt      DateTime @default(now())
+  niveauDemandeId String?
+  niveauRef       Niveau? @relation(fields: [niveauDemandeId], references: [id])
 
-  @@index([destinataireId, lu])
+  @@index([niveauDemandeId])
 }
 
 // ============================================================
@@ -431,20 +498,4 @@ model SeanceTravail {
 
   @@index([professeurId, date])
   @@index([statut])
-}
-
-model Annonce {
-  id           String    @id @default(cuid())
-  titre        String
-  contenu      String
-  type         String    @default("INFO")
-  classeId     String
-  professeurId String
-  createdAt    DateTime  @default(now())
-  expireLe     DateTime?
-
-  classe     Classe @relation(fields: [classeId], references: [id], onDelete: Cascade)
-  professeur User   @relation("AnnoncesProf", fields: [professeurId], references: [id], onDelete: Cascade)
-
-  @@index([classeId, createdAt])
 }

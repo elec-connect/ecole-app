@@ -4,7 +4,14 @@ import { useState, useEffect, useMemo } from 'react';
 
 type Role = 'SUPER_ADMIN' | 'ADMIN' | 'PROFESSEUR' | 'ETUDIANT' | 'PARENT';
 type Matiere = { id: string; nom: string; coefficient: number };
-type Classe = { id: string; nom: string; niveau: string; anneeScolaire: string };
+type Niveau = { id: string; nom: string; code: string; ordre: number; actif: boolean };
+type Classe = {
+  id: string;
+  nom: string;
+  niveau: string;
+  niveauId?: string | null;
+  anneeScolaire: string;
+};
 
 type User = {
   id: string;
@@ -36,20 +43,22 @@ const ROLE_COLOR: Record<Role, string> = {
   PARENT: 'bg-purple-100 text-purple-700',
 };
 
-const TOUS_LES_NIVEAUX = [
-  { value: '1ere_primaire', label: '1ère primaire' },
-  { value: '2eme_primaire', label: '2ème primaire' },
-  { value: '3eme_primaire', label: '3ème primaire' },
-  { value: '4eme_primaire', label: '4ème primaire' },
-  { value: '5eme_primaire', label: '5ème primaire' },
-  { value: '6eme_primaire', label: '6ème primaire' },
-  { value: '7eme', label: '7ème' },
-  { value: '8eme', label: '8ème' },
-  { value: '9eme', label: '9ème' },
-  { value: '1ere', label: '1ère' },
-  { value: '2eme', label: '2ème' },
-  { value: '3eme', label: '3ème' },
-  { value: '4eme', label: '4ème' },
+// ⚠️ Fallback : utilisé UNIQUEMENT si l'API /api/niveaux échoue
+// (évite que l'UI soit inutilisable en cas de problème réseau)
+const NIVEAUX_FALLBACK = [
+  { code: '1ere_primaire', nom: '1ère primaire', ordre: 1 },
+  { code: '2eme_primaire', nom: '2ème primaire', ordre: 2 },
+  { code: '3eme_primaire', nom: '3ème primaire', ordre: 3 },
+  { code: '4eme_primaire', nom: '4ème primaire', ordre: 4 },
+  { code: '5eme_primaire', nom: '5ème primaire', ordre: 5 },
+  { code: '6eme_primaire', nom: '6ème primaire', ordre: 6 },
+  { code: '7eme', nom: '7ème', ordre: 7 },
+  { code: '8eme', nom: '8ème', ordre: 8 },
+  { code: '9eme', nom: '9ème', ordre: 9 },
+  { code: '1ere', nom: '1ère', ordre: 10 },
+  { code: '2eme', nom: '2ème', ordre: 11 },
+  { code: '3eme', nom: '3ème', ordre: 12 },
+  { code: '4eme', nom: '4ème', ordre: 13 },
 ];
 
 const TOUTES_LES_SECTIONS = ['A', 'B', 'C', 'D', 'E'];
@@ -73,6 +82,7 @@ export default function UtilisateursPage() {
   const [matieres, setMatieres] = useState<Matiere[]>([]);
   const [classes, setClasses] = useState<Classe[]>([]);
   const [eleves, setEleves] = useState<User[]>([]);
+  const [niveaux, setNiveaux] = useState<Niveau[]>([]);
   const [filtreRole, setFiltreRole] = useState<Role | 'TOUS'>('TOUS');
   const [recherche, setRecherche] = useState('');
   const [form, setForm] = useState(EMPTY_FORM);
@@ -87,24 +97,54 @@ export default function UtilisateursPage() {
   async function charger() {
     setLoading(true);
     try {
-      const [ru, rm, rc, re] = await Promise.all([
+      const [ru, rm, rc, re, rn] = await Promise.all([
         fetch('/api/utilisateurs'),
         fetch('/api/matieres'),
         fetch('/api/classes'),
         fetch('/api/utilisateurs?role=ETUDIANT'),
+        fetch('/api/niveaux'),
       ]);
 
       const dataUsers = ru.ok ? await ru.json() : [];
       const dataMatieres = rm.ok ? await rm.json() : [];
       const dataClasses = rc.ok ? await rc.json() : [];
       const dataEleves = re.ok ? await re.json() : [];
+      const dataNiveaux = rn.ok ? await rn.json() : [];
 
       setUsers(Array.isArray(dataUsers) ? dataUsers : []);
       setMatieres(Array.isArray(dataMatieres) ? dataMatieres : []);
       setClasses(Array.isArray(dataClasses) ? dataClasses : []);
       setEleves(Array.isArray(dataEleves) ? dataEleves : []);
+
+      // ⭐ Si l'API échoue ou renvoie vide, on utilise le fallback
+      if (Array.isArray(dataNiveaux) && dataNiveaux.length > 0) {
+        setNiveaux(
+          [...dataNiveaux].sort((a, b) => (a.ordre ?? 0) - (b.ordre ?? 0))
+        );
+      } else {
+        console.warn('[utilisateurs] API /api/niveaux vide, fallback utilisé');
+        setNiveaux(
+          NIVEAUX_FALLBACK.map((n, i) => ({
+            id: `fallback-${n.code}`,
+            nom: n.nom,
+            code: n.code,
+            ordre: n.ordre,
+            actif: true,
+          }))
+        );
+      }
     } catch (e) {
       console.error('Erreur chargement:', e);
+      // ⭐ Même en cas d'erreur réseau, on garde les niveaux fallback
+      setNiveaux(
+        NIVEAUX_FALLBACK.map((n) => ({
+          id: `fallback-${n.code}`,
+          nom: n.nom,
+          code: n.code,
+          ordre: n.ordre,
+          actif: true,
+        }))
+      );
     } finally {
       setLoading(false);
     }
@@ -154,24 +194,28 @@ export default function UtilisateursPage() {
     }
   }, [roleConnecte, filtreRole]);
 
-  // ⭐ Toutes les classes possibles (niveau × section), qu'elles existent ou non
+  // ⭐ Toutes les classes possibles (niveau × section), à partir des niveaux dynamiques
   const toutesLesClassesPossibles = useMemo(() => {
-    return TOUS_LES_NIVEAUX.flatMap((niveau) =>
+    return niveaux.flatMap((niveau) =>
       TOUTES_LES_SECTIONS.map((section) => {
-        const nomClasse = `${niveau.label} ${section}`;
+        const nomClasse = `${niveau.nom} ${section}`;
+        // On cherche une classe existante par son code de niveau (legacy) OU son niveauId
         const classeExistante = classes.find(
-          (c) => c.niveau === niveau.value && c.nom === nomClasse
+          (c) =>
+            (c.niveau === niveau.code || c.niveauId === niveau.id) &&
+            c.nom === nomClasse
         );
         return {
-          id: classeExistante?.id || `new-${niveau.value}-${section}`,
+          id: classeExistante?.id || `new-${niveau.code}-${section}`,
           nom: nomClasse,
-          niveau: niveau.value,
+          niveau: niveau.code,
+          niveauId: niveau.id,
           anneeScolaire: classeExistante?.anneeScolaire || '',
           existe: !!classeExistante,
         };
       })
     );
-  }, [classes]);
+  }, [classes, niveaux]);
 
   // ⭐ Classes filtrées pour le formulaire
   const classesFiltrees = useMemo(() => {
@@ -306,6 +350,7 @@ export default function UtilisateursPage() {
       matiereIds: u.matieres?.map((m) => m.id) ?? [],
       emailParent: u.emailParent ?? '',
       classeId: inscriptionActuelle?.classe?.id ?? '',
+      // On utilise le code de niveau (legacy) pour retrouver la sélection
       niveauSelectionne: inscriptionActuelle?.classe?.niveau ?? '',
     });
     setEnfantsSelectionnes([]);
@@ -454,7 +499,7 @@ export default function UtilisateursPage() {
               </div>
             </div>
 
-            {/* ⭐ Classe de l'élève : Niveau + Classe */}
+            {/* ⭐ Classe de l'élève : Niveau + Classe (dynamique) */}
             {form.role === 'ETUDIANT' && (
               <div className="bg-blue-50 rounded-xl p-4 border border-blue-200 space-y-3">
                 <h3 className="text-sm font-semibold text-blue-900">🏫 Classe de l&apos;élève</h3>
@@ -465,10 +510,13 @@ export default function UtilisateursPage() {
                       value={form.niveauSelectionne}
                       onChange={(e) => setForm({ ...form, niveauSelectionne: e.target.value, classeId: '' })}
                       className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm bg-white"
+                      disabled={niveaux.length === 0}
                     >
                       <option value="">— Tous les niveaux —</option>
-                      {TOUS_LES_NIVEAUX.map((n) => (
-                        <option key={n.value} value={n.value}>{n.label}</option>
+                      {niveaux.map((n) => (
+                        <option key={n.id} value={n.code}>
+                          {n.nom}
+                        </option>
                       ))}
                     </select>
                   </div>
@@ -491,8 +539,8 @@ export default function UtilisateursPage() {
                 </div>
                 {form.niveauSelectionne && classesFiltrees.length === 0 && (
                   <div className="bg-amber-50 border border-amber-200 rounded-lg p-3 text-xs text-amber-800">
-                    ⚠️ Aucune classe n&apos;existe pour ce niveau. 
-                    <a href="/admin/classes" className="underline font-medium ml-1">Créez-en une dans /admin/classes</a> 
+                    ⚠️ Aucune classe n&apos;existe pour ce niveau.
+                    <a href="/admin/classes" className="underline font-medium ml-1">Créez-en une dans /admin/classes</a>
                     avant d&apos;affecter un élève.
                   </div>
                 )}

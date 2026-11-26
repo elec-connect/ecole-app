@@ -1,31 +1,50 @@
 'use client';
 
-import { useState, type FormEvent } from 'react';
+import { useState, useEffect, type FormEvent } from 'react';
 import Link from 'next/link';
 
-const NIVEAUX = [
-  // Primaire
-  { value: '1ere_primaire', label: '1ère année primaire' },
-  { value: '2eme_primaire', label: '2ème année primaire' },
-  { value: '3eme_primaire', label: '3ème année primaire' },
-  { value: '4eme_primaire', label: '4ème année primaire' },
-  { value: '5eme_primaire', label: '5ème année primaire' },
-  { value: '6eme_primaire', label: '6ème année primaire' },
-  // Secondaire
-  { value: '7eme', label: '7ème année' },
-  { value: '8eme', label: '8ème année' },
-  { value: '9eme', label: '9ème année' },
-  { value: '1ere', label: '1ère année sec.' },
-  { value: '2eme', label: '2ème année sec.' },
-  { value: '3eme', label: '3ème année sec.' },
-  { value: '4eme', label: '4ème année sec.' },
+// ⚠️ Fallback utilisé uniquement si /api/niveaux échoue
+const NIVEAUX_FALLBACK = [
+  { id: 'fb-1ere_primaire', code: '1ere_primaire', nom: '1ère année primaire', ordre: 1 },
+  { id: 'fb-2eme_primaire', code: '2eme_primaire', nom: '2ème année primaire', ordre: 2 },
+  { id: 'fb-3eme_primaire', code: '3eme_primaire', nom: '3ème année primaire', ordre: 3 },
+  { id: 'fb-4eme_primaire', code: '4eme_primaire', nom: '4ème année primaire', ordre: 4 },
+  { id: 'fb-5eme_primaire', code: '5eme_primaire', nom: '5ème année primaire', ordre: 5 },
+  { id: 'fb-6eme_primaire', code: '6eme_primaire', nom: '6ème année primaire', ordre: 6 },
+  { id: 'fb-7eme', code: '7eme', nom: '7ème année', ordre: 7 },
+  { id: 'fb-8eme', code: '8eme', nom: '8ème année', ordre: 8 },
+  { id: 'fb-9eme', code: '9eme', nom: '9ème année', ordre: 9 },
+  { id: 'fb-1ere', code: '1ere', nom: '1ère année sec.', ordre: 10 },
+  { id: 'fb-2eme', code: '2eme', nom: '2ème année sec.', ordre: 11 },
+  { id: 'fb-3eme', code: '3eme', nom: '3ème année sec.', ordre: 12 },
+  { id: 'fb-4eme', code: '4eme', nom: '4ème année sec.', ordre: 13 },
 ];
+
+type Niveau = { id: string; code: string; nom: string; ordre: number };
 
 export default function InscriptionPage() {
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [serverError, setServerError] = useState('');
   const [loading, setLoading] = useState(false);
   const [success, setSuccess] = useState(false);
+  const [niveaux, setNiveaux] = useState<Niveau[]>([]);
+
+  // ⭐ Chargement dynamique des niveaux
+  useEffect(() => {
+    fetch('/api/niveaux')
+      .then((r) => (r.ok ? r.json() : Promise.reject(new Error('API error'))))
+      .then((data: Niveau[]) => {
+        if (Array.isArray(data) && data.length > 0) {
+          setNiveaux([...data].sort((a, b) => (a.ordre ?? 0) - (b.ordre ?? 0)));
+        } else {
+          setNiveaux(NIVEAUX_FALLBACK);
+        }
+      })
+      .catch(() => {
+        console.warn('[inscription] API /api/niveaux échouée, fallback utilisé');
+        setNiveaux(NIVEAUX_FALLBACK);
+      });
+  }, []);
 
   const onSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -44,10 +63,10 @@ export default function InscriptionPage() {
     };
 
     const nextErrors: Record<string, string> = {};
-    if (!data.nom) nextErrors.nom = 'Nom de l\'élève requis';
-    if (!data.prenom) nextErrors.prenom = 'Prénom de l\'élève requis';
+    if (!data.nom) nextErrors.nom = "Nom de l'élève requis";
+    if (!data.prenom) nextErrors.prenom = "Prénom de l'élève requis";
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(data.emailEleve)) {
-      nextErrors.emailEleve = 'Email de l\'élève invalide';
+      nextErrors.emailEleve = "Email de l'élève invalide";
     }
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(data.emailParent)) {
       nextErrors.emailParent = 'Email du parent invalide';
@@ -74,7 +93,7 @@ export default function InscriptionPage() {
       const result = await res.json();
 
       if (!res.ok) {
-        setServerError(result.erreur ?? 'Erreur lors de l\'envoi de la demande');
+        setServerError(result.erreur ?? "Erreur lors de l'envoi de la demande");
         return;
       }
 
@@ -198,17 +217,20 @@ export default function InscriptionPage() {
             </div>
           </div>
 
-          {/* --- NIVEAU --- */}
+          {/* --- NIVEAU (dynamique) --- */}
           <div>
             <label className="block text-sm font-medium text-gray-700 mb-1">Niveau demandé</label>
             <select
               name="niveauDemande"
               className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 bg-white"
               defaultValue=""
+              disabled={niveaux.length === 0}
             >
-              <option value="" disabled>Sélectionner un niveau</option>
-              {NIVEAUX.map((n) => (
-                <option key={n.value} value={n.value}>{n.label}</option>
+              <option value="" disabled>
+                {niveaux.length === 0 ? 'Chargement des niveaux...' : 'Sélectionner un niveau'}
+              </option>
+              {niveaux.map((n) => (
+                <option key={n.id} value={n.code}>{n.nom}</option>
               ))}
             </select>
             {errors.niveauDemande && <p className="text-xs text-red-500 mt-1" role="alert">{errors.niveauDemande}</p>}
@@ -216,7 +238,7 @@ export default function InscriptionPage() {
 
           <button
             type="submit"
-            disabled={loading}
+            disabled={loading || niveaux.length === 0}
             className="w-full bg-blue-600 text-white py-2.5 rounded-lg font-medium hover:bg-blue-700 disabled:opacity-50 transition"
           >
             {loading ? 'Envoi en cours...' : 'Envoyer la demande'}

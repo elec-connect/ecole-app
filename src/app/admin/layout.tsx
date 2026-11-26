@@ -10,6 +10,7 @@ const ITEMS_BASE = [
   { href: '/admin/dashboard', label: 'Tableau de bord', icon: '📊' },
   { href: '/admin/absences', label: 'Absences', icon: '📋' },
   { href: '/admin/utilisateurs', label: 'Utilisateurs', icon: '👥' },
+  { href: '/admin/niveaux', label: 'Niveaux', icon: '🎓' },
   { href: '/admin/classes', label: 'Classes', icon: '🏫' },
   { href: '/admin/matieres', label: 'Matières', icon: '📚' },
   { href: '/admin/salles', label: 'Salles', icon: '🚪' },

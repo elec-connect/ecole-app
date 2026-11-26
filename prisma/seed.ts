@@ -3,12 +3,40 @@ import bcrypt from 'bcryptjs';
 
 const prisma = new PrismaClient();
 
-const ANNEE_SCOLAIRE = '2026-2027'; // ⭐ Année courante
+const ANNEE_SCOLAIRE = '2026-2027';
 
 async function main() {
   const hash = (p: string) => bcrypt.hash(p, 10);
 
   console.log('🌱 Démarrage du seed...\n');
+
+  // ============================================
+  // 0. NIVEAUX PAR DÉFAUT (⭐ NOUVEAU)
+  // ============================================
+  const niveauxParDefaut = [
+    { code: '1ere_primaire', nom: '1ère année primaire', ordre: 1 },
+    { code: '2eme_primaire', nom: '2ème année primaire', ordre: 2 },
+    { code: '3eme_primaire', nom: '3ème année primaire', ordre: 3 },
+    { code: '4eme_primaire', nom: '4ème année primaire', ordre: 4 },
+    { code: '5eme_primaire', nom: '5ème année primaire', ordre: 5 },
+    { code: '6eme_primaire', nom: '6ème année primaire', ordre: 6 },
+    { code: '7eme', nom: '7ème année', ordre: 7 },
+    { code: '8eme', nom: '8ème année', ordre: 8 },
+    { code: '9eme', nom: '9ème année', ordre: 9 },
+    { code: '1ere', nom: '1ère année secondaire', ordre: 10 },
+    { code: '2eme', nom: '2ème année secondaire', ordre: 11 },
+    { code: '3eme', nom: '3ème année secondaire', ordre: 12 },
+    { code: '4eme', nom: '4ème année secondaire', ordre: 13 },
+  ];
+
+  for (const n of niveauxParDefaut) {
+    await prisma.niveau.upsert({
+      where: { code: n.code },
+      update: { nom: n.nom, ordre: n.ordre },
+      create: n,
+    });
+  }
+  console.log(`✅ ${niveauxParDefaut.length} niveaux créés ou mis à jour`);
 
   // ============================================
   // 1. PROFESSEUR
@@ -27,14 +55,23 @@ async function main() {
   console.log(`✅ Professeur : ${prof.email} / prof123`);
 
   // ============================================
-  // 2. CLASSE
+  // 2. CLASSE (avec niveauId ⭐)
   // ============================================
+  // On récupère le niveau "6eme_primaire" pour lier la classe
+  const niveau6eme = await prisma.niveau.findUnique({
+    where: { code: '6eme_primaire' },
+  });
+
   const classe = await prisma.classe.upsert({
     where: { nom_anneeScolaire: { nom: '6ème A', anneeScolaire: ANNEE_SCOLAIRE } },
-    update: {},
+    update: {
+      // On met à jour le niveauId si la classe existe déjà
+      ...(niveau6eme && { niveauId: niveau6eme.id }),
+    },
     create: {
       nom: '6ème A',
-      niveau: '6eme',
+      niveau: '6eme_primaire',
+      niveauId: niveau6eme?.id,
       anneeScolaire: ANNEE_SCOLAIRE,
       professeurPrincipalId: prof.id,
     },
@@ -52,7 +89,7 @@ async function main() {
   console.log(`✅ Matière : ${maths.nom}`);
 
   // ============================================
-  // 4. COURS (pour lier le prof à la classe)
+  // 4. COURS
   // ============================================
   const coursExistant = await prisma.cours.findFirst({
     where: {
@@ -68,7 +105,7 @@ async function main() {
         classeId: classe.id,
         professeurId: prof.id,
         matiereId: maths.id,
-        jourSemaine: 1, // Lundi
+        jourSemaine: 1,
         heureDebut: '08:00',
         heureFin: '09:00',
       },
@@ -80,7 +117,6 @@ async function main() {
   // 5. ÉLÈVES + PARENTS
   // ============================================
   for (let i = 1; i <= 5; i++) {
-    // --- Élève ---
     const etu = await prisma.user.upsert({
       where: { email: `eleve${i}@ecole.tn` },
       update: {},
@@ -90,11 +126,10 @@ async function main() {
         nom: `Nom${i}`,
         prenom: `Prénom${i}`,
         role: 'ETUDIANT',
-        emailParent: `parent${i}@ecole.tn`, // ⭐ Lien email parent
+        emailParent: `parent${i}@ecole.tn`,
       },
     });
 
-    // --- Inscription ---
     await prisma.inscription.upsert({
       where: {
         etudiantId_classeId_anneeScolaire: {
@@ -111,7 +146,6 @@ async function main() {
       },
     });
 
-    // --- Parent ---
     const parent = await prisma.user.upsert({
       where: { email: `parent${i}@ecole.tn` },
       update: {},
@@ -124,7 +158,6 @@ async function main() {
       },
     });
 
-    // --- Lien ParentEleve ---
     await prisma.parentEleve.upsert({
       where: {
         parentId_eleveId: {
@@ -144,7 +177,7 @@ async function main() {
   }
 
   // ============================================
-  // 6. FRAIS DE SCOLARITÉ (optionnel)
+  // 6. FRAIS DE SCOLARITÉ
   // ============================================
   for (let i = 1; i <= 5; i++) {
     const etu = await prisma.user.findUnique({

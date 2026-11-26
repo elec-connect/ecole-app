@@ -265,14 +265,34 @@ BOOTSTRAP_ADMIN_PASSWORD="Admin123!"</code></pre>
         </ol>
         
         <table class="table">
-          <thead><tr><th>Nom</th><th>Valeur</th></tr></thead>
+          <thead><tr><th>Nom</th><th>Valeur</th><th>Environnement</th></tr></thead>
           <tbody>
-            <tr><td><code>DATABASE_URL</code></td><td>L'URL Neon Pooled</td></tr>
-            <tr><td><code>CONFIG_ENCRYPTION_KEY</code></td><td>La clé générée à l'étape 3</td></tr>
-            <tr><td><code>NEXT_PUBLIC_APP_URL</code></td><td><code>https://www.amed-app.tn</code></td></tr>
-            <tr><td><code>CRON_SECRET</code></td><td><code>amed-cron-2026</code> (valeur temporaire)</td></tr>
+            <tr>
+              <td><code>DATABASE_URL</code></td>
+              <td>L'URL Neon Pooled</td>
+              <td>Production</td>
+            </tr>
+            <tr>
+              <td><code>CONFIG_ENCRYPTION_KEY</code></td>
+              <td>La clé générée à l'étape 3</td>
+              <td>Production</td>
+            </tr>
+            <tr>
+              <td><code>NEXT_PUBLIC_APP_URL</code></td>
+              <td><code>https://www.amed-app.tn</code></td>
+              <td>Production</td>
+            </tr>
+            <tr>
+              <td><code>CRON_SECRET</code></td>
+              <td><code>amed-cron-2026</code> (valeur temporaire)</td>
+              <td>Production</td>
+            </tr>
           </tbody>
         </table>
+        
+        <div class="alert alert-warning">
+          ⚠️ <strong>NEXT_PUBLIC_APP_URL est indispensable.</strong> Sans elle, les liens dans les emails et l'encart PWA pointeront vers <code>localhost:3000</code> au lieu du domaine du client.
+        </div>
         
         <ol start="5">
           <li>Cliquez sur <strong>Deploy</strong>.</li>
@@ -352,7 +372,7 @@ BOOTSTRAP_ADMIN_PASSWORD="Admin123!"</code></pre>
           <li>Allez sur <code>/admin/configuration</code> :
             <ul>
               <li><strong>Nom établissement</strong> : <code>AMED</code></li>
-              <li><strong>Année scolaire</strong> : <code>2025-2026</code></li>
+              <li><strong>Année scolaire</strong> : <code>2026-2027</code></li>
               <li><strong>Logo</strong> : uploadez le logo d'AMED.</li>
             </ul>
           </li>
@@ -398,6 +418,7 @@ BOOTSTRAP_ADMIN_PASSWORD="Admin123!"</code></pre>
             <tr><td><strong>Base Neon</strong></td><td><code>amed-app</code></td></tr>
             <tr><td><strong>Admin bootstrap</strong></td><td><code>admin@amed-app.tn</code> / <code>Admin123!</code></td></tr>
             <tr><td><strong>Clé de config</strong></td><td>(celle générée à l'étape 3)</td></tr>
+            <tr><td><strong>NEXT_PUBLIC_APP_URL</strong></td><td><code>https://www.amed-app.tn</code></td></tr>
           </tbody>
         </table>
       </div>

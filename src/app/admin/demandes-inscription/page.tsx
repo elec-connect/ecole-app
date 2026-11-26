@@ -8,41 +8,6 @@ import { Resend } from 'resend';
 
 export const dynamic = 'force-dynamic';
 
-const NIVEAUX_LABELS: Record<string, string> = {
-  // Primaire
-  '1ere_primaire': '1ère année primaire',
-  '2eme_primaire': '2ème année primaire',
-  '3eme_primaire': '3ème année primaire',
-  '4eme_primaire': '4ème année primaire',
-  '5eme_primaire': '5ème année primaire',
-  '6eme_primaire': '6ème année primaire',
-  // Secondaire
-  '7eme': '7ème année',
-  '8eme': '8ème année',
-  '9eme': '9ème année',
-  '1ere': '1ère année secondaire',
-  '2eme': '2ème année secondaire',
-  '3eme': '3ème année secondaire',
-  '4eme': '4ème année secondaire',
-};
-
-// Petit label (sans "année") pour construire le nom de la classe
-const NIVEAUX_COURTS: Record<string, string> = {
-  '1ere_primaire': '1ère primaire',
-  '2eme_primaire': '2ème primaire',
-  '3eme_primaire': '3ème primaire',
-  '4eme_primaire': '4ème primaire',
-  '5eme_primaire': '5ème primaire',
-  '6eme_primaire': '6ème primaire',
-  '7eme': '7ème',
-  '8eme': '8ème',
-  '9eme': '9ème',
-  '1ere': '1ère',
-  '2eme': '2ème',
-  '3eme': '3ème',
-  '4eme': '4ème',
-};
-
 const CAPACITE_MAX = 30;
 const SECTIONS = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I', 'J', 'K', 'L', 'M'];
 
@@ -67,15 +32,23 @@ async function approuver(id: string) {
     redirect('/admin/demandes-inscription?erreur=annee-manquante');
   }
 
+  // ⭐ Charger les niveaux depuis la base
+  const niveaux = await db.niveau.findMany({
+    where: { actif: true },
+    orderBy: { ordre: 'asc' },
+  });
+  const niveauObj = niveaux.find((n) => n.code === demande.niveauDemande);
+  const niveauCourt = niveauObj?.nom.split(' ')[0] || demande.niveauDemande;
+
   // ============================================================
   // ⭐ TROUVER OU CRÉER LA CLASSE
   // ============================================================
-  
+
   // 1. Récupérer toutes les classes existantes pour ce niveau
   const classesDuNiveau = await db.classe.findMany({
-    where: { 
-      niveau: demande.niveauDemande, 
-      anneeScolaire 
+    where: {
+      niveau: demande.niveauDemande,
+      anneeScolaire,
     },
     include: {
       _count: { select: { inscriptions: true } },
@@ -87,11 +60,11 @@ async function approuver(id: string) {
 
   if (classesDuNiveau.length === 0) {
     // ⭐ Aucune classe n'existe → créer la section A automatiquement
-    const niveauCourt = NIVEAUX_COURTS[demande.niveauDemande] ?? demande.niveauDemande;
     classe = await db.classe.create({
       data: {
         nom: `${niveauCourt} A`,
         niveau: demande.niveauDemande,
+        niveauId: niveauObj?.id, // ⭐ Lien vers Niveau
         anneeScolaire,
       },
       include: { _count: { select: { inscriptions: true } } },
@@ -99,27 +72,27 @@ async function approuver(id: string) {
     console.log(`[APPROBATION] Classe créée automatiquement : ${classe.nom}`);
   } else {
     // 2. Chercher la première classe qui n'est pas pleine
-    classe = classesDuNiveau.find(c => c._count.inscriptions < CAPACITE_MAX);
+    classe = classesDuNiveau.find((c) => c._count.inscriptions < CAPACITE_MAX);
 
     // 3. Si toutes les classes sont pleines → créer une nouvelle section
     if (!classe) {
-      const sectionsUtilisees = classesDuNiveau.map(c => {
+      const sectionsUtilisees = classesDuNiveau.map((c) => {
         const parts = c.nom.split(' ');
         return parts[parts.length - 1]; // Dernière partie = la section (A, B, C...)
       });
 
       // Trouver la première section libre
-      const sectionLibre = SECTIONS.find(s => !sectionsUtilisees.includes(s));
+      const sectionLibre = SECTIONS.find((s) => !sectionsUtilisees.includes(s));
 
       if (!sectionLibre) {
         redirect('/admin/demandes-inscription?erreur=classes-pleines');
       }
 
-      const niveauCourt = NIVEAUX_COURTS[demande.niveauDemande] ?? demande.niveauDemande;
       classe = await db.classe.create({
         data: {
           nom: `${niveauCourt} ${sectionLibre}`,
           niveau: demande.niveauDemande,
+          niveauId: niveauObj?.id, // ⭐ Lien vers Niveau
           anneeScolaire,
         },
         include: { _count: { select: { inscriptions: true } } },
@@ -233,6 +206,7 @@ async function approuver(id: string) {
           statut: 'APPROUVEE',
           etudiantId: etudiant.id,
           parentId: parent.id,
+          niveauDemandeId: niveauObj?.id, // ⭐ Lien vers Niveau
         },
       });
     });
@@ -266,7 +240,6 @@ async function approuver(id: string) {
       Connectez-vous sur <a href="${appUrl}/login">${appUrl}/login</a>
     </p>
 
-    <!-- ⭐ NOUVEAU MESSAGE -->
     <div style="background: #fef3c7; border-left: 4px solid #f59e0b; padding: 16px; margin: 24px 0; border-radius: 8px;">
       <p style="margin: 0 0 8px 0; font-weight: bold; color: #92400e;">
         ⚠️ Action requise
@@ -334,10 +307,21 @@ export default async function AdminDemandesInscriptionPage({
   }
 
   const db = await getPrismaDynamic();
-  const demandes = await db.demandeInscription.findMany({
-    where: { statut: 'EN_ATTENTE' },
-    orderBy: { createdAt: 'desc' },
-  });
+
+  // ⭐ Charger les niveaux + les demandes en parallèle
+  const [demandes, niveaux] = await Promise.all([
+    db.demandeInscription.findMany({
+      where: { statut: 'EN_ATTENTE' },
+      orderBy: { createdAt: 'desc' },
+    }),
+    db.niveau.findMany({
+      where: { actif: true },
+      orderBy: { ordre: 'asc' },
+    }),
+  ]);
+
+  // Dictionnaire code → nom pour l'affichage
+  const niveauxMap = new Map(niveaux.map((n) => [n.code, n.nom]));
 
   return (
     <div className="space-y-6">
@@ -399,7 +383,9 @@ export default async function AdminDemandesInscriptionPage({
                     <div className="text-xs text-gray-500">{d.emailParent}</div>
                     <div className="text-xs text-gray-400">{d.telephone}</div>
                   </td>
-                  <td className="p-3">{NIVEAUX_LABELS[d.niveauDemande] ?? d.niveauDemande}</td>
+                  <td className="p-3">
+                    {niveauxMap.get(d.niveauDemande) ?? d.niveauDemande}
+                  </td>
                   <td className="p-3 text-gray-500">
                     {d.createdAt.toLocaleDateString('fr-FR')}
                   </td>

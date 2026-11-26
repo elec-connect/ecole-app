@@ -1,25 +1,55 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 
-type Classe = { id: string; nom: string; niveau: string };
+type Niveau = { id: string; code: string; nom: string; ordre: number; actif: boolean };
+type Classe = { id: string; nom: string; niveau: string; niveauId?: string | null };
 
 export default function GenererEmploiPage() {
   const [classes, setClasses] = useState<Classe[]>([]);
+  const [niveaux, setNiveaux] = useState<Niveau[]>([]);
+  const [filtreNiveau, setFiltreNiveau] = useState<string>('TOUS');
   const [selection, setSelection] = useState<string[]>([]);
   const [remplacer, setRemplacer] = useState(true);
   const [loading, setLoading] = useState(false);
   const [resultat, setResultat] = useState<any>(null);
 
   useEffect(() => {
-    // ⭐ On ne récupère que les classes avec au moins un élève
-    fetch('/api/classes?avecEleves=true')
-      .then((r) => r.json())
-      .then(setClasses);
+    // ⭐ Charger les classes (avec élèves) + les niveaux en parallèle
+    Promise.all([
+      fetch('/api/classes?avecEleves=true').then((r) => r.json()),
+      fetch('/api/niveaux').then((r) => r.json()),
+    ])
+      .then(([dataClasses, dataNiveaux]) => {
+        setClasses(Array.isArray(dataClasses) ? dataClasses : []);
+        if (Array.isArray(dataNiveaux) && dataNiveaux.length > 0) {
+          setNiveaux([...dataNiveaux].sort((a, b) => (a.ordre ?? 0) - (b.ordre ?? 0)));
+        }
+      })
+      .catch((e) => console.error('[generer-emploi] Erreur chargement:', e));
   }, []);
+
+  // Dictionnaire code → nom
+  const niveauxMap = useMemo(() => {
+    return new Map(niveaux.map((n) => [n.code, n.nom]));
+  }, [niveaux]);
+
+  // ⭐ Classes filtrées selon le niveau sélectionné
+  const classesFiltrees = useMemo(() => {
+    if (filtreNiveau === 'TOUS') return classes;
+    return classes.filter((c) => c.niveau === filtreNiveau);
+  }, [classes, filtreNiveau]);
 
   function toggleClasse(id: string) {
     setSelection((s) => (s.includes(id) ? s.filter((x) => x !== id) : [...s, id]));
+  }
+
+  function toggleTout() {
+    if (selection.length === classesFiltrees.length) {
+      setSelection([]);
+    } else {
+      setSelection(classesFiltrees.map((c) => c.id));
+    }
   }
 
   async function generer() {
@@ -52,22 +82,66 @@ export default function GenererEmploiPage() {
           <label className="block text-sm font-medium text-gray-700 mb-2">
             Classes à générer ({selection.length} sélectionnée{selection.length > 1 ? 's' : ''})
           </label>
-          
+
+          {/* ⭐ Filtre par niveau (dynamique) */}
+          {niveaux.length > 0 && (
+            <div className="flex items-center gap-2 mb-3 flex-wrap">
+              <select
+                value={filtreNiveau}
+                onChange={(e) => {
+                  setFiltreNiveau(e.target.value);
+                  setSelection([]); // reset la sélection quand on change de niveau
+                }}
+                className="border border-gray-300 rounded-lg px-3 py-1.5 text-sm bg-white"
+              >
+                <option value="TOUS">Tous les niveaux</option>
+                {niveaux.map((n) => (
+                  <option key={n.id} value={n.code}>{n.nom}</option>
+                ))}
+              </select>
+
+              {classesFiltrees.length > 0 && (
+                <button
+                  type="button"
+                  onClick={toggleTout}
+                  className="text-xs text-blue-600 hover:underline font-medium"
+                >
+                  {selection.length === classesFiltrees.length
+                    ? 'Tout désélectionner'
+                    : `Tout sélectionner (${classesFiltrees.length})`}
+                </button>
+              )}
+            </div>
+          )}
+
           {classes.length === 0 ? (
             <p className="text-sm text-gray-500 text-center py-6">
               Aucune classe avec des élèves.
               <br />
               <span className="text-xs">Les emplois du temps ne peuvent être générés que pour les classes qui contiennent au moins un élève.</span>
             </p>
+          ) : classesFiltrees.length === 0 ? (
+            <p className="text-sm text-gray-500 text-center py-6">
+              Aucune classe pour ce niveau.
+            </p>
           ) : (
             <div className="grid grid-cols-2 md:grid-cols-3 gap-2">
-              {classes.map((c) => {
+              {classesFiltrees.map((c) => {
                 const selected = selection.includes(c.id);
+                const niveauLabel = niveauxMap.get(c.niveau) ?? c.niveau;
                 return (
-                  <label key={c.id} className={'flex items-center gap-2 px-3 py-2 rounded-lg cursor-pointer transition text-sm ' + (selected ? 'bg-blue-600 text-white' : 'bg-gray-50 text-gray-700 hover:bg-gray-100')}>
+                  <label
+                    key={c.id}
+                    className={
+                      'flex items-center gap-2 px-3 py-2 rounded-lg cursor-pointer transition text-sm ' +
+                      (selected ? 'bg-blue-600 text-white' : 'bg-gray-50 text-gray-700 hover:bg-gray-100')
+                    }
+                  >
                     <input type="checkbox" checked={selected} onChange={() => toggleClasse(c.id)} />
                     <span className="font-medium">{c.nom}</span>
-                    <span className={'text-xs ' + (selected ? 'text-blue-100' : 'text-gray-400')}>({c.niveau})</span>
+                    <span className={'text-xs ' + (selected ? 'text-blue-100' : 'text-gray-400')}>
+                      ({niveauLabel})
+                    </span>
                   </label>
                 );
               })}
@@ -85,7 +159,7 @@ export default function GenererEmploiPage() {
           disabled={loading || selection.length === 0}
           className="bg-blue-600 text-white px-6 py-2 rounded-lg hover:bg-blue-700 disabled:opacity-50"
         >
-          {loading ? 'Génération en cours...' : '🚀 Générer l\'emploi du temps'}
+          {loading ? 'Génération en cours...' : "🚀 Générer l'emploi du temps"}
         </button>
       </div>
 

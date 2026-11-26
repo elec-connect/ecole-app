@@ -21,33 +21,26 @@ async function declarerSeance(formData: FormData) {
 
   const dateSeance = new Date(dateStr);
   const aujourdHui = new Date();
-  aujourdHui.setHours(23, 59, 59, 999); // fin de journée
+  aujourdHui.setHours(23, 59, 59, 999);
 
-  // ⭐ 1. Bloquer les dates futures
   if (dateSeance > aujourdHui) {
     redirect('/prof/seances?erreur=date-future');
   }
 
   const db = await getPrismaDynamic();
 
-  // ⭐ 2. Vérifier si la séance correspond à un cours de l'emploi du temps
   let horsEmploi = true;
 
   if (coursId) {
-    // Si le prof a sélectionné un cours, on vérifie que ce cours existe bien
     const cours = await db.cours.findFirst({
       where: { id: coursId, professeurId: session.id },
     });
     if (cours) {
-      // Vérifier que le jour de la semaine correspond
-      const jourSemaine = dateSeance.getDay(); // 0=dimanche, 1=lundi, ..., 6=samedi
-      // Convertir pour matcher votre schéma (à adapter selon comment vous stockez jourSemaine)
-      // Hypothèse : jourSemaine = 1 pour lundi, 2 pour mardi, ..., 6 pour samedi
-      const jourNormalise = jourSemaine === 0 ? 7 : jourSemaine; // dimanche = 7
+      const jourSemaine = dateSeance.getDay();
+      const jourNormalise = jourSemaine === 0 ? 7 : jourSemaine;
       horsEmploi = cours.jourSemaine !== jourNormalise;
     }
   } else {
-    // Si le prof n'a pas sélectionné de cours, on cherche s'il a un cours ce jour-là
     const jourSemaine = dateSeance.getDay();
     const jourNormalise = jourSemaine === 0 ? 7 : jourSemaine;
     const coursDuJour = await db.cours.findFirst({
@@ -70,6 +63,32 @@ async function declarerSeance(formData: FormData) {
 
   revalidatePath('/prof/seances');
   redirect('/prof/seances?success=1');
+}
+
+async function supprimerSeance(formData: FormData) {
+  'use server';
+  const session = await getSession();
+  if (!session || session.role !== 'PROFESSEUR') {
+    redirect('/login');
+  }
+
+  const id = formData.get('id') as string;
+  if (!id) return;
+
+  const db = await getPrismaDynamic();
+
+  const seance = await db.seanceTravail.findUnique({ where: { id } });
+  if (!seance || seance.professeurId !== session.id) {
+    redirect('/prof/seances');
+  }
+
+  if (seance.statut === 'CONFIRMEE') {
+    redirect('/prof/seances?erreur=seance-confirmee');
+  }
+
+  await db.seanceTravail.delete({ where: { id } });
+  revalidatePath('/prof/seances');
+  redirect('/prof/seances');
 }
 
 export default async function ProfSeancesPage({
@@ -125,7 +144,6 @@ export default async function ProfSeancesPage({
 
   const nbHorsEmploi = seances.filter((s) => s.horsEmploi).length;
 
-  // Date max = aujourd'hui (pour bloquer les dates futures)
   const aujourdHui = new Date().toISOString().slice(0, 10);
 
   return (
@@ -149,7 +167,12 @@ export default async function ProfSeancesPage({
         </div>
       )}
 
-      {/* Alerte : séances hors emploi */}
+      {params.erreur === 'seance-confirmee' && (
+        <div className="bg-red-50 border border-red-200 text-red-700 p-3 rounded-lg text-sm">
+          ❌ Impossible de supprimer une séance déjà confirmée par l&apos;administration.
+        </div>
+      )}
+
       {nbHorsEmploi > 0 && (
         <div className="bg-red-50 border border-red-300 text-red-800 p-4 rounded-lg text-sm flex items-start gap-3">
           <span className="text-xl">⚠️</span>
@@ -158,8 +181,7 @@ export default async function ProfSeancesPage({
               Vous avez {nbHorsEmploi} séance(s) déclarée(s) <strong>hors emploi du temps</strong>.
             </p>
             <p className="text-xs mt-1">
-              Ces séances ne correspondent à aucun cours de votre emploi du temps. L&apos;administration
-              les verra en rouge et devra les vérifier avant validation.
+              Ces séances ne correspondent à aucun cours de votre emploi du temps.
             </p>
           </div>
         </div>
@@ -197,9 +219,7 @@ export default async function ProfSeancesPage({
             </div>
           </div>
           <div>
-            <label className="block text-sm text-gray-600 mb-1">
-              Cours (recommandé)
-            </label>
+            <label className="block text-sm text-gray-600 mb-1">Cours (recommandé)</label>
             <select name="coursId" className="w-full border rounded-lg px-3 py-2 text-sm">
               <option value="">— Aucun cours associé —</option>
               {cours.map((c) => (
@@ -209,9 +229,7 @@ export default async function ProfSeancesPage({
               ))}
             </select>
             <p className="text-xs text-amber-600 mt-1">
-              ⚠️ Si la séance ne correspond à aucun cours de votre emploi, elle sera marquée
-              <span className="inline-block bg-red-100 text-red-800 px-1.5 py-0.5 rounded mx-1 text-xs">hors emploi</span>
-              et signalée à l&apos;administration.
+              ⚠️ Si la séance ne correspond à aucun cours, elle sera marquée « hors emploi ».
             </p>
           </div>
           <div>
@@ -247,6 +265,7 @@ export default async function ProfSeancesPage({
                 <th className="p-3 text-left">Heures validées</th>
                 <th className="p-3 text-left">Statut</th>
                 <th className="p-3 text-left">Motif</th>
+                <th className="p-3 text-center">Actions</th>
               </tr>
             </thead>
             <tbody>
@@ -282,6 +301,21 @@ export default async function ProfSeancesPage({
                     </span>
                   </td>
                   <td className="p-3 text-xs text-red-600">{s.motifRejet ?? '—'}</td>
+                  <td className="p-3 text-center">
+                    {s.statut !== 'CONFIRMEE' ? (
+                      <form action={supprimerSeance}>
+                        <input type="hidden" name="id" value={s.id} />
+                        <button
+                          type="submit"
+                          className="text-red-600 hover:text-red-800 hover:bg-red-50 px-2 py-1 rounded text-xs font-medium"
+                        >
+                          🗑️ Suppr.
+                        </button>
+                      </form>
+                    ) : (
+                      <span className="text-xs text-gray-400">—</span>
+                    )}
+                  </td>
                 </tr>
               ))}
             </tbody>

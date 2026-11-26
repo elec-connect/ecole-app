@@ -5,18 +5,16 @@ import { getConfig } from '@/lib/config';
 import { Resend } from 'resend';
 
 const schema = z.object({
-  nom: z.string().min(2, 'Nom de l\'élève requis'),
-  prenom: z.string().min(2, 'Prénom de l\'élève requis'),
+  nom: z.string().min(2, "Nom de l'élève requis"),
+  prenom: z.string().min(2, "Prénom de l'élève requis"),
   emailEleve: z.string().email('Email élève invalide'),
   emailParent: z.string().email('Email parent invalide'),
   nomParent: z.string().min(2, 'Nom du parent requis'),
   prenomParent: z.string().min(2, 'Prénom du parent requis'),
   telephone: z.string().optional().or(z.literal('')),
-  niveauDemande: z.enum([
-  '1ere_primaire', '2eme_primaire', '3eme_primaire', '4eme_primaire', '5eme_primaire', '6eme_primaire',
-  '7eme', '8eme', '9eme',
-  '1ere', '2eme', '3eme', '4eme',
-]),
+  // ⭐ Plus de enum en dur : on accepte n'importe quel code, la validation
+  //    se fait juste après contre la table Niveau
+  niveauDemande: z.string().min(1, 'Niveau requis'),
 });
 
 export async function POST(req: Request) {
@@ -33,8 +31,20 @@ export async function POST(req: Request) {
 
     const db = await getPrismaDynamic();
 
+    // ⭐ Vérifier que le niveau demandé existe bien dans la table Niveau
+    const niveauObj = await db.niveau.findUnique({
+      where: { code: parsed.data.niveauDemande },
+    });
+
+    if (!niveauObj || !niveauObj.actif) {
+      return NextResponse.json(
+        { erreur: 'Niveau invalide ou inactif.' },
+        { status: 400 }
+      );
+    }
+
     // ⭐ VÉRIFICATION : on ne bloque que si l'EMAIL ÉLÈVE est déjà en attente.
-    // L'email parent n'est plus vérifié, ce qui permet à un parent 
+    // L'email parent n'est plus vérifié, ce qui permet à un parent
     // d'inscrire plusieurs enfants en même temps.
     const existante = await db.demandeInscription.findFirst({
       where: {
@@ -61,6 +71,7 @@ export async function POST(req: Request) {
         prenomParent: parsed.data.prenomParent,
         telephone: parsed.data.telephone || null,
         niveauDemande: parsed.data.niveauDemande,
+        niveauDemandeId: niveauObj.id, // ⭐ Lien vers Niveau
         statut: 'EN_ATTENTE',
       },
     });
@@ -76,7 +87,7 @@ export async function POST(req: Request) {
         await db.notification.createMany({
           data: admins.map((admin) => ({
             type: 'INSCRIPTION',
-            message: `Nouvelle demande d'inscription : ${parsed.data.prenom} ${parsed.data.nom} (${parsed.data.niveauDemande})`,
+            message: `Nouvelle demande d'inscription : ${parsed.data.prenom} ${parsed.data.nom} (${niveauObj.nom})`,
             lien: '/admin/demandes-inscription',
             destinataireId: admin.id,
           })),
@@ -91,34 +102,15 @@ export async function POST(req: Request) {
       const config = await getConfig();
       if (config.resendApiKey && config.emailFrom) {
         const resend = new Resend(config.resendApiKey);
-        
-        const niveauLabel =
-          {
-             // Primaire
-  '1ere_primaire': '1ère année primaire',
-  '2eme_primaire': '2ème année primaire',
-  '3eme_primaire': '3ème année primaire',
-  '4eme_primaire': '4ème année primaire',
-  '5eme_primaire': '5ème année primaire',
-  '6eme_primaire': '6ème année primaire',
-  // Secondaire
-  '7eme': '7ème année',
-  '8eme': '8ème année',
-  '9eme': '9ème année',
-  '1ere': '1ère année secondaire',
-  '2eme': '2ème année secondaire',
-  '3eme': '3ème année secondaire',
-  '4eme': '4ème année secondaire',
-}[parsed.data.niveauDemande] ?? parsed.data.niveauDemande;
 
         await resend.emails.send({
           from: config.emailFrom,
           to: parsed.data.emailParent,
-          subject: 'Confirmation de votre demande d\'inscription',
+          subject: "Confirmation de votre demande d'inscription",
           html: `
             <div style="font-family: sans-serif; max-width: 600px; margin: 0 auto;">
               <h2>Bonjour ${parsed.data.prenomParent} ${parsed.data.nomParent},</h2>
-              <p>Nous avons bien reçu votre demande d'inscription pour <strong>${parsed.data.prenom} ${parsed.data.nom}</strong> en <strong>${niveauLabel}</strong>.</p>
+              <p>Nous avons bien reçu votre demande d'inscription pour <strong>${parsed.data.prenom} ${parsed.data.nom}</strong> en <strong>${niveauObj.nom}</strong>.</p>
               <p>Votre demande est actuellement <strong>en cours d'examen</strong>. Vous recevrez un email avec les identifiants de connexion (élève et parent) dès qu'elle sera validée.</p>
               <p>Cordialement,<br/>L'administration</p>
             </div>
@@ -133,7 +125,7 @@ export async function POST(req: Request) {
   } catch (error) {
     console.error('[DEMANDE INSCRIPTION] Erreur:', error);
     return NextResponse.json(
-      { erreur: 'Erreur serveur lors de la demande d\'inscription' },
+      { erreur: "Erreur serveur lors de la demande d'inscription" },
       { status: 500 }
     );
   }
