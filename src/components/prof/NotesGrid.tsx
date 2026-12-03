@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import { useTranslations } from 'next-intl';
 
 type TypeNote = 'CONTROLE' | 'EXAMEN' | 'DEVOIR';
 
@@ -14,6 +15,8 @@ type Evaluation = {
   notes: { etudiantId: string; valeur: number }[];
 };
 
+const TYPE_VALUES: TypeNote[] = ['CONTROLE', 'EXAMEN', 'DEVOIR'];
+
 interface Props {
   coursId: string;
   matiereId: string;
@@ -21,13 +24,9 @@ interface Props {
   evaluationsInitiales: Evaluation[];
 }
 
-const TYPES: { value: TypeNote; label: string }[] = [
-  { value: 'CONTROLE', label: 'Contrôle' },
-  { value: 'EXAMEN', label: 'Examen' },
-  { value: 'DEVOIR', label: 'Devoir' },
-];
-
 export function NotesGrid({ coursId, matiereId, etudiants, evaluationsInitiales }: Props) {
+  const t = useTranslations('NotesGrid');
+
   const [evaluations, setEvaluations] = useState<Evaluation[]>(evaluationsInitiales);
   const [notes, setNotes] = useState<Record<string, Record<string, string>>>(() => {
     const initial: Record<string, Record<string, string>> = {};
@@ -60,8 +59,8 @@ export function NotesGrid({ coursId, matiereId, etudiants, evaluationsInitiales 
     });
 
     if (!res.ok) {
-      const err = await res.json();
-      setMessage('❌ ' + (err.erreur ?? 'Erreur'));
+      const err = await res.json().catch(() => ({}));
+      setMessage('❌ ' + (err.erreur ?? t('errorGeneric')));
       return;
     }
 
@@ -69,11 +68,11 @@ export function NotesGrid({ coursId, matiereId, etudiants, evaluationsInitiales 
     setEvaluations([...evaluations, { ...created, notes: [] }]);
     setNouvelleEval({ nom: '', type: 'CONTROLE', coefficient: '1' });
     setShowForm(false);
-    setMessage('✅ Évaluation créée');
+    setMessage('✅ ' + t('successCreated'));
   }
 
   async function supprimerEvaluation(id: string) {
-    if (!confirm('Supprimer cette évaluation et toutes ses notes ?')) return;
+    if (!confirm(t('confirmDeleteEvaluation'))) return;
     const res = await fetch('/api/evaluations/' + id, { method: 'DELETE' });
     if (res.ok) {
       setEvaluations(evaluations.filter((e) => e.id !== id));
@@ -129,39 +128,41 @@ export function NotesGrid({ coursId, matiereId, etudiants, evaluationsInitiales 
   return (
     <div className="space-y-4">
       <div className="flex items-center justify-between">
-        <h2 className="text-lg font-semibold text-gray-900">Tableau des notes</h2>
+        <h2 className="text-lg font-semibold text-gray-900">{t('title')}</h2>
         <button
           onClick={() => setShowForm(!showForm)}
           className="bg-blue-600 text-white px-4 py-2 rounded-lg hover:bg-blue-700 text-sm"
         >
-          {showForm ? 'Annuler' : '➕ Nouvelle évaluation'}
+          {showForm ? t('cancel') : '➕ ' + t('newEvaluation')}
         </button>
       </div>
 
       {showForm && (
         <form onSubmit={creerEvaluation} className="bg-white rounded-xl p-4 shadow-sm border border-gray-100 grid grid-cols-1 md:grid-cols-4 gap-3 items-end">
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">Nom</label>
+            <label className="block text-sm font-medium text-gray-700 mb-1">{t('nameLabel')}</label>
             <input
               value={nouvelleEval.nom}
               onChange={(e) => setNouvelleEval({ ...nouvelleEval, nom: e.target.value })}
-              placeholder="Contrôle 1, TP 2..."
+              placeholder={t('namePlaceholder')}
               required
               className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm"
             />
           </div>
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">Type</label>
+            <label className="block text-sm font-medium text-gray-700 mb-1">{t('typeLabel')}</label>
             <select
               value={nouvelleEval.type}
               onChange={(e) => setNouvelleEval({ ...nouvelleEval, type: e.target.value as TypeNote })}
               className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm"
             >
-              {TYPES.map((t) => <option key={t.value} value={t.value}>{t.label}</option>)}
+              {TYPE_VALUES.map((tv) => (
+                <option key={tv} value={tv}>{t(`type_${tv}`)}</option>
+              ))}
             </select>
           </div>
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">Coefficient</label>
+            <label className="block text-sm font-medium text-gray-700 mb-1">{t('coefficientLabel')}</label>
             <input
               type="number"
               min="1"
@@ -172,7 +173,7 @@ export function NotesGrid({ coursId, matiereId, etudiants, evaluationsInitiales 
             />
           </div>
           <button type="submit" className="bg-green-600 text-white px-4 py-2 rounded-lg hover:bg-green-700 text-sm">
-            Créer
+            {t('createButton')}
           </button>
         </form>
       )}
@@ -181,30 +182,30 @@ export function NotesGrid({ coursId, matiereId, etudiants, evaluationsInitiales 
 
       {evaluations.length === 0 ? (
         <div className="bg-white rounded-xl shadow-sm border border-gray-100 p-6 text-center">
-          <p className="text-gray-500 text-sm">Aucune évaluation. Cliquez sur "Nouvelle évaluation" pour commencer.</p>
+          <p className="text-gray-500 text-sm">{t('noEvaluations')}</p>
         </div>
       ) : (
         <div className="overflow-x-auto rounded-xl border border-gray-100">
           <table className="w-full bg-white">
             <thead className="bg-gray-50">
               <tr>
-                <th className="text-left px-4 py-3 text-xs font-semibold text-gray-600 uppercase sticky left-0 bg-gray-50">Étudiant</th>
+                <th className="text-left px-4 py-3 text-xs font-semibold text-gray-600 uppercase sticky left-0 bg-gray-50">{t('colStudent')}</th>
                 {evaluations.map((ev) => (
                   <th key={ev.id} className="text-center px-2 py-3 text-xs font-semibold text-gray-600 min-w-[120px]">
                     <div className="flex flex-col items-center gap-1">
                       <span>{ev.nom}</span>
-                      <span className="text-gray-400 font-normal">Coef. {ev.coefficient}</span>
+                      <span className="text-gray-400 font-normal">{t('coefShort', { value: ev.coefficient })}</span>
                       <button
                         onClick={() => supprimerEvaluation(ev.id)}
                         className="text-red-500 hover:text-red-700 text-xs"
-                        title="Supprimer"
+                        title={t('deleteTitle')}
                       >
                         ✕
                       </button>
                     </div>
                   </th>
                 ))}
-                <th className="text-center px-4 py-3 text-xs font-semibold text-gray-600 uppercase">Moyenne</th>
+                <th className="text-center px-4 py-3 text-xs font-semibold text-gray-600 uppercase">{t('colAverage')}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-gray-100">
@@ -246,9 +247,7 @@ export function NotesGrid({ coursId, matiereId, etudiants, evaluationsInitiales 
         </div>
       )}
 
-      <p className="text-xs text-gray-500">
-        💡 Les notes sont sauvegardées automatiquement quand vous quittez une cellule.
-      </p>
+      <p className="text-xs text-gray-500">{t('autosaveHint')}</p>
     </div>
   );
 }

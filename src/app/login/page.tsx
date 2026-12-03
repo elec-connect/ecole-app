@@ -3,6 +3,8 @@
 import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
+import { useTranslations } from 'next-intl';
+import LanguageSwitcher from '@/components/LanguageSwitcher';
 
 type BeforeInstallPromptEvent = Event & {
   prompt: () => Promise<void>;
@@ -10,6 +12,7 @@ type BeforeInstallPromptEvent = Event & {
 };
 
 function InstallerEncart() {
+  const t = useTranslations('Install');
   const [promptEvent, setPromptEvent] = useState<BeforeInstallPromptEvent | null>(null);
   const [installed, setInstalled] = useState(false);
   const [showDetails, setShowDetails] = useState(false);
@@ -54,8 +57,8 @@ function InstallerEncart() {
             📲
           </div>
           <div className="text-left">
-            <p className="text-sm font-semibold text-gray-900">Installer l&apos;application</p>
-            <p className="text-xs text-gray-500">Accès rapide depuis votre bureau</p>
+            <p className="text-sm font-semibold text-gray-900">{t('title')}</p>
+            <p className="text-xs text-gray-500">{t('subtitle')}</p>
           </div>
         </div>
         <span className={`text-gray-400 transition-transform ${showDetails ? 'rotate-180' : ''}`}>
@@ -68,33 +71,33 @@ function InstallerEncart() {
           {promptEvent ? (
             <div className="pt-4">
               <p className="text-sm text-gray-600 mb-3">
-                Installez ÉcoleApp pour un accès plus rapide et une expérience optimisée.
+                {t('installPrompt')}
               </p>
               <button
                 type="button"
                 onClick={installer}
                 className="w-full bg-gradient-to-r from-blue-600 to-indigo-600 text-white py-2.5 rounded-lg font-medium hover:from-blue-700 hover:to-indigo-700 transition shadow-sm"
               >
-                Installer maintenant
+                {t('installNow')}
               </button>
             </div>
           ) : (
             <div className="pt-4 space-y-3">
               <p className="text-xs text-gray-500 uppercase font-semibold tracking-wide">
-                Comment installer
+                {t('howToInstall')}
               </p>
               <ol className="space-y-2 text-sm text-gray-600">
                 <li className="flex gap-2">
                   <span className="flex-shrink-0 w-5 h-5 rounded-full bg-blue-100 text-blue-700 text-xs font-bold flex items-center justify-center">1</span>
-                  <span>Ouvrez <a href={appUrl} className="text-blue-600 hover:underline font-medium" target="_blank" rel="noopener noreferrer">{appUrl}</a> dans Chrome ou Edge</span>
+                  <span>{t('step1')} <a href={appUrl} className="text-blue-600 hover:underline font-medium" target="_blank" rel="noopener noreferrer">{appUrl}</a> dans Chrome ou Edge</span>
                 </li>
                 <li className="flex gap-2">
                   <span className="flex-shrink-0 w-5 h-5 rounded-full bg-blue-100 text-blue-700 text-xs font-bold flex items-center justify-center">2</span>
-                  <span>Cliquez sur l&apos;icône <strong>⊕ Installer</strong> dans la barre d&apos;adresse</span>
+                  <span>{t('step2')} <strong>⊕ Installer</strong></span>
                 </li>
                 <li className="flex gap-2">
                   <span className="flex-shrink-0 w-5 h-5 rounded-full bg-blue-100 text-blue-700 text-xs font-bold flex items-center justify-center">3</span>
-                  <span>L&apos;application apparaît sur votre bureau</span>
+                  <span>{t('step3')}</span>
                 </li>
               </ol>
               <div className="pt-2 border-t border-gray-100">
@@ -103,7 +106,7 @@ function InstallerEncart() {
                   className="text-xs text-blue-600 hover:underline inline-flex items-center gap-1"
                   download
                 >
-                  ⬇ Télécharger le raccourci bureau
+                  ⬇ {t('downloadShortcut')}
                 </a>
               </div>
             </div>
@@ -115,6 +118,7 @@ function InstallerEncart() {
 }
 
 export default function LoginPage() {
+  const t = useTranslations('Login');
   const router = useRouter();
   const [email, setEmail] = useState('');
   const [motDePasse, setMotDePasse] = useState('');
@@ -137,7 +141,7 @@ export default function LoginPage() {
       const data = await res.json();
 
       if (!res.ok) {
-        setErreur(data.erreur ?? 'Identifiants incorrects');
+        setErreur(data.erreur ?? t('error'));
         setLoading(false);
         return;
       }
@@ -145,7 +149,7 @@ export default function LoginPage() {
       router.push('/');
       router.refresh();
     } catch {
-      setErreur('Erreur réseau. Veuillez réessayer.');
+      setErreur(t('networkError'));
       setLoading(false);
     }
   }
@@ -159,14 +163,19 @@ export default function LoginPage() {
             🎓
           </div>
           <h1 className="text-3xl font-bold text-gray-900">ÉcoleApp</h1>
-          <p className="text-sm text-gray-500 mt-1">Gestion scolaire</p>
+          <p className="text-sm text-gray-500 mt-1">{t('appSubtitle')}</p>
+        </div>
+
+        {/* Sélecteur de langue */}
+        <div className="flex justify-end mb-4">
+          <LanguageSwitcher />
         </div>
 
         {/* Carte du formulaire */}
         <div className="bg-white rounded-2xl shadow-xl shadow-gray-200/50 p-8">
           <div className="mb-6">
-            <h2 className="text-xl font-bold text-gray-900">Bon retour 👋</h2>
-            <p className="text-sm text-gray-500 mt-1">Connectez-vous à votre espace personnel</p>
+            <h2 className="text-xl font-bold text-gray-900">{t('welcome')}</h2>
+            <p className="text-sm text-gray-500 mt-1">{t('connectToSpace')}</p>
           </div>
 
           {/* Erreur */}
@@ -181,7 +190,7 @@ export default function LoginPage() {
           <form onSubmit={onSubmit} className="space-y-4">
             <div>
               <label className="block text-sm font-medium text-gray-700 mb-2">
-                Adresse email
+                {t('emailLabel')}
               </label>
               <div className="relative">
                 <span className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400">
@@ -192,7 +201,7 @@ export default function LoginPage() {
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   required
-                  placeholder="vous@ecole.tn"
+                  placeholder={t('emailPlaceholder')}
                   className="w-full pl-12 pr-4 py-3 border border-gray-300 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition bg-white"
                 />
               </div>
@@ -200,7 +209,7 @@ export default function LoginPage() {
 
             <div>
               <label className="block text-sm font-medium text-gray-700 mb-2">
-                Mot de passe
+                {t('passwordLabel')}
               </label>
               <div className="relative">
                 <span className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400">
@@ -235,10 +244,10 @@ export default function LoginPage() {
                     <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" fill="none" />
                     <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" />
                   </svg>
-                  Connexion en cours...
+                  {t('loading')}
                 </span>
               ) : (
-                'Se connecter'
+                t('submit')
               )}
             </button>
           </form>
@@ -246,12 +255,12 @@ export default function LoginPage() {
           {/* Lien inscription */}
           <div className="mt-6 text-center">
             <p className="text-sm text-gray-600">
-              Pas encore de compte ?{' '}
+              {t('noAccount')}{' '}
               <Link
                 href="/inscription"
                 className="text-blue-600 hover:text-blue-700 font-semibold hover:underline"
               >
-                Faire une demande d&apos;inscription
+                {t('register')}
               </Link>
             </p>
           </div>
@@ -261,15 +270,14 @@ export default function LoginPage() {
         <InstallerEncart />
 
         {/* Footer */}
-        {/* Footer */}
-<div className="text-center mt-6 space-y-1">
-  <p className="text-xs text-gray-400">
-    © {new Date().getFullYear()} ÉcoleApp — Tous droits réservés
-  </p>
-  <p className="text-xs text-gray-400">
-    Dev.: <span className="font-semibold text-gray-500">SAHNOUN BEN HAOUALA</span>
-  </p>
-</div>
+        <div className="text-center mt-6 space-y-1">
+          <p className="text-xs text-gray-400">
+            © {new Date().getFullYear()} ÉcoleApp — {t('rights')}
+          </p>
+          <p className="text-xs text-gray-400">
+            {t('dev')}: <span className="font-semibold text-gray-500">SAHNOUN BEN HAOUALA</span>
+          </p>
+        </div>
       </div>
     </div>
   );

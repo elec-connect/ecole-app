@@ -2,6 +2,7 @@ import { getSession } from '@/lib/auth';
 import { getPrismaDynamic } from '@/lib/prisma-dynamic';
 import { redirect } from 'next/navigation';
 import Link from 'next/link';
+import { getTranslations, getFormatter } from 'next-intl/server';
 
 export const dynamic = 'force-dynamic';
 
@@ -10,13 +11,15 @@ export default async function ParentDevoirsEnfantPage({
 }: {
   params: Promise<{ id: string }>;
 }) {
+  const t = await getTranslations('ParentDevoirs');
+  const format = await getFormatter();
+
   const { id } = await params;
   const session = await getSession();
   if (!session || session.role !== 'PARENT') redirect('/login');
 
   const db = await getPrismaDynamic();
 
-  // Vérifier que l'enfant appartient bien au parent
   const lien = await db.parentEleve.findFirst({
     where: { parentId: session.id, eleveId: id },
     include: {
@@ -32,9 +35,7 @@ export default async function ParentDevoirsEnfantPage({
     },
   });
 
-  if (!lien) {
-    redirect('/parent/dashboard');
-  }
+  if (!lien) redirect('/parent/dashboard');
 
   const eleve = lien.eleve;
   const classe = eleve.inscriptions[0]?.classe;
@@ -43,16 +44,15 @@ export default async function ParentDevoirsEnfantPage({
     return (
       <div className="max-w-4xl mx-auto space-y-6">
         <Link href="/parent/dashboard" className="text-sm text-blue-600 hover:underline">
-          ← Retour
+          ← {t('back')}
         </Link>
         <div className="bg-amber-50 border border-amber-200 text-amber-800 p-4 rounded-lg text-sm">
-          {eleve.prenom} n'est inscrit dans aucune classe pour le moment.
+          {t('notInClass', { prenom: eleve.prenom })}
         </div>
       </div>
     );
   }
 
-  // Récupérer les devoirs de la classe
   const devoirs = await db.devoir.findMany({
     where: { cours: { classeId: classe.id } },
     include: {
@@ -71,7 +71,7 @@ export default async function ParentDevoirsEnfantPage({
   const enRetard = devoirs.filter((d) => new Date(d.deadline) < maintenant);
 
   function formatDate(d: Date | string) {
-    return new Date(d).toLocaleDateString('fr-FR', {
+    return format.dateTime(new Date(d), {
       weekday: 'long',
       day: 'numeric',
       month: 'long',
@@ -82,21 +82,21 @@ export default async function ParentDevoirsEnfantPage({
   return (
     <div className="max-w-4xl mx-auto space-y-6">
       <Link href="/parent/dashboard" className="text-sm text-blue-600 hover:underline">
-        ← Retour
+        ← {t('back')}
       </Link>
 
       <div>
         <h1 className="text-2xl font-bold text-gray-900">
-          📚 Devoirs de {eleve.prenom} {eleve.nom}
+          📚 {t('title', { prenom: eleve.prenom, nom: eleve.nom })}
         </h1>
         <p className="text-gray-500 mt-1">
-          Classe : <strong>{classe.nom}</strong> · {devoirs.length} devoir(s)
+          {t('classInfo', { classe: classe.nom, count: devoirs.length })}
         </p>
       </div>
 
       {aVenir.length > 0 && (
         <div className="space-y-3">
-          <h2 className="text-lg font-semibold text-gray-900">📅 À rendre</h2>
+          <h2 className="text-lg font-semibold text-gray-900">📅 {t('toSubmit')}</h2>
           {aVenir.map((d) => (
             <div key={d.id} className="bg-white rounded-xl shadow-sm border border-gray-100 p-5">
               <div className="flex items-start justify-between gap-4">
@@ -113,7 +113,7 @@ export default async function ParentDevoirsEnfantPage({
                   </p>
                 </div>
                 <div className="text-right shrink-0">
-                  <p className="text-xs text-gray-500">Échéance</p>
+                  <p className="text-xs text-gray-500">{t('deadline')}</p>
                   <p className="font-semibold text-gray-900 text-sm">{formatDate(d.deadline)}</p>
                 </div>
               </div>
@@ -124,7 +124,7 @@ export default async function ParentDevoirsEnfantPage({
 
       {enRetard.length > 0 && (
         <div className="space-y-3">
-          <h2 className="text-lg font-semibold text-red-700">⚠️ En retard</h2>
+          <h2 className="text-lg font-semibold text-red-700">⚠️ {t('overdue')}</h2>
           {enRetard.map((d) => (
             <div key={d.id} className="bg-red-50 rounded-xl border border-red-200 p-5">
               <span className="text-xs font-medium bg-red-100 text-red-700 px-2 py-0.5 rounded">
@@ -135,7 +135,7 @@ export default async function ParentDevoirsEnfantPage({
                 <p className="text-sm text-gray-700 mt-2 whitespace-pre-wrap">{d.description}</p>
               )}
               <p className="text-xs text-red-700 mt-3">
-                Échéance dépassée : {formatDate(d.deadline)}
+                {t('overdueInfo', { date: formatDate(d.deadline) })}
               </p>
             </div>
           ))}
@@ -145,7 +145,7 @@ export default async function ParentDevoirsEnfantPage({
       {devoirs.length === 0 && (
         <div className="bg-white rounded-xl shadow-sm border border-gray-100 p-8 text-center">
           <p className="text-4xl mb-2">📚</p>
-          <p className="text-gray-500">Aucun devoir pour le moment.</p>
+          <p className="text-gray-500">{t('noHomework')}</p>
         </div>
       )}
     </div>

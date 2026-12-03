@@ -2,6 +2,7 @@ import { getPrismaDynamic } from '@/lib/prisma-dynamic';
 import { getSession } from '@/lib/auth';
 import { redirect } from 'next/navigation';
 import { revalidatePath } from 'next/cache';
+import { getTranslations } from 'next-intl/server';
 
 export const dynamic = 'force-dynamic';
 
@@ -96,6 +97,7 @@ export default async function ProfSeancesPage({
 }: {
   searchParams: Promise<{ success?: string; erreur?: string }>;
 }) {
+  const t = await getTranslations('ProfSeances');
   const params = await searchParams;
   const session = await getSession();
   if (!session || session.role !== 'PROFESSEUR') {
@@ -133,9 +135,9 @@ export default async function ProfSeancesPage({
   };
 
   const statutLabel = (s: string) => {
-    if (s === 'CONFIRMEE') return '✅ Confirmée';
-    if (s === 'REJETEE') return '❌ Rejetée';
-    return '⏳ En attente';
+    if (s === 'CONFIRMEE') return t('statusConfirmed');
+    if (s === 'REJETEE') return t('statusRejected');
+    return t('statusPending');
   };
 
   const totalConfirmees = seances
@@ -149,27 +151,25 @@ export default async function ProfSeancesPage({
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-bold">📅 Mes séances travaillées</h1>
-        <p className="text-sm text-gray-500">
-          Déclarez les heures travaillées. L&apos;administration les contrôlera et les validera.
-        </p>
+        <h1 className="text-2xl font-bold">📅 {t('title')}</h1>
+        <p className="text-sm text-gray-500">{t('subtitle')}</p>
       </div>
 
       {params.success && (
         <div className="bg-green-50 border border-green-200 text-green-700 p-3 rounded-lg text-sm">
-          ✅ Séance déclarée. Elle est en attente de validation par l&apos;administration.
+          ✅ {t('successMessage')}
         </div>
       )}
 
       {params.erreur === 'date-future' && (
         <div className="bg-red-50 border border-red-200 text-red-700 p-3 rounded-lg text-sm">
-          ❌ Vous ne pouvez pas déclarer une séance à une date future. Seules les séances passées ou du jour sont autorisées.
+          ❌ {t('errorFutureDate')}
         </div>
       )}
 
       {params.erreur === 'seance-confirmee' && (
         <div className="bg-red-50 border border-red-200 text-red-700 p-3 rounded-lg text-sm">
-          ❌ Impossible de supprimer une séance déjà confirmée par l&apos;administration.
+          ❌ {t('errorAlreadyConfirmed')}
         </div>
       )}
 
@@ -178,21 +178,19 @@ export default async function ProfSeancesPage({
           <span className="text-xl">⚠️</span>
           <div>
             <p className="font-medium">
-              Vous avez {nbHorsEmploi} séance(s) déclarée(s) <strong>hors emploi du temps</strong>.
+              {t('warningOffScheduleTitle', { count: nbHorsEmploi })}
             </p>
-            <p className="text-xs mt-1">
-              Ces séances ne correspondent à aucun cours de votre emploi du temps.
-            </p>
+            <p className="text-xs mt-1">{t('warningOffScheduleDesc')}</p>
           </div>
         </div>
       )}
 
       <div className="bg-white p-6 rounded-xl shadow-sm border">
-        <h2 className="font-semibold mb-3">➕ Déclarer une séance</h2>
+        <h2 className="font-semibold mb-3">➕ {t('declareTitle')}</h2>
         <form action={declarerSeance} className="space-y-3">
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label className="block text-sm text-gray-600 mb-1">Date</label>
+              <label className="block text-sm text-gray-600 mb-1">{t('dateLabel')}</label>
               <input
                 name="date"
                 type="date"
@@ -201,12 +199,10 @@ export default async function ProfSeancesPage({
                 defaultValue={aujourdHui}
                 className="w-full border rounded-lg px-3 py-2 text-sm"
               />
-              <p className="text-xs text-gray-400 mt-1">
-                La date ne peut pas être dans le futur.
-              </p>
+              <p className="text-xs text-gray-400 mt-1">{t('dateHint')}</p>
             </div>
             <div>
-              <label className="block text-sm text-gray-600 mb-1">Heures travaillées</label>
+              <label className="block text-sm text-gray-600 mb-1">{t('hoursLabel')}</label>
               <input
                 name="heures"
                 type="number"
@@ -219,62 +215,57 @@ export default async function ProfSeancesPage({
             </div>
           </div>
           <div>
-            <label className="block text-sm text-gray-600 mb-1">Cours (recommandé)</label>
+            <label className="block text-sm text-gray-600 mb-1">{t('courseLabel')}</label>
             <select name="coursId" className="w-full border rounded-lg px-3 py-2 text-sm">
-              <option value="">— Aucun cours associé —</option>
+              <option value="">{t('noCourseOption')}</option>
               {cours.map((c) => (
                 <option key={c.id} value={c.id}>
-                  {c.matiere.nom} — {c.classe.nom} (jour {c.jourSemaine})
+                  {c.matiere.nom} — {c.classe.nom} ({t('dayShortPrefix')} {c.jourSemaine})
                 </option>
               ))}
             </select>
-            <p className="text-xs text-amber-600 mt-1">
-              ⚠️ Si la séance ne correspond à aucun cours, elle sera marquée « hors emploi ».
-            </p>
+            <p className="text-xs text-amber-600 mt-1">{t('courseHint')}</p>
           </div>
           <div>
-            <label className="block text-sm text-gray-600 mb-1">Description (optionnel)</label>
+            <label className="block text-sm text-gray-600 mb-1">{t('descriptionLabel')}</label>
             <input
               name="description"
-              placeholder="Ex: Séance de soutien, remplacement..."
+              placeholder={t('descriptionPlaceholder')}
               className="w-full border rounded-lg px-3 py-2 text-sm"
             />
           </div>
           <button type="submit" className="bg-blue-600 text-white px-4 py-2 rounded-lg hover:bg-blue-700 text-sm">
-            Déclarer la séance
+            {t('declareButton')}
           </button>
         </form>
       </div>
 
       <div className="bg-white rounded-xl shadow-sm border overflow-hidden">
         <div className="p-4 border-b flex items-center justify-between">
-          <h2 className="font-semibold">Historique</h2>
+          <h2 className="font-semibold">{t('historyTitle')}</h2>
           <span className="text-sm text-gray-500">
-            Total heures confirmées : <strong className="text-green-700">{totalConfirmees} h</strong>
+            {t('totalConfirmed')} : <strong className="text-green-700">{totalConfirmees} h</strong>
           </span>
         </div>
         {seances.length === 0 ? (
-          <p className="p-4 text-sm text-gray-500">Aucune séance déclarée.</p>
+          <p className="p-4 text-sm text-gray-500">{t('noSessions')}</p>
         ) : (
           <table className="w-full text-sm">
             <thead className="bg-gray-50">
               <tr>
-                <th className="p-3 text-left">Date</th>
-                <th className="p-3 text-left">Cours</th>
-                <th className="p-3 text-left">Heures déclarées</th>
-                <th className="p-3 text-left">Heures validées</th>
-                <th className="p-3 text-left">Statut</th>
-                <th className="p-3 text-left">Motif</th>
-                <th className="p-3 text-center">Actions</th>
+                <th className="p-3 text-left">{t('colDate')}</th>
+                <th className="p-3 text-left">{t('colCourse')}</th>
+                <th className="p-3 text-left">{t('colDeclaredHours')}</th>
+                <th className="p-3 text-left">{t('colValidatedHours')}</th>
+                <th className="p-3 text-left">{t('colStatus')}</th>
+                <th className="p-3 text-left">{t('colReason')}</th>
+                <th className="p-3 text-center">{t('colActions')}</th>
               </tr>
             </thead>
             <tbody>
               {seances.map((s) => (
-                <tr
-                  key={s.id}
-                  className={`border-t ${s.horsEmploi ? 'bg-red-50' : ''}`}
-                >
-                  <td className="p-3">{s.date.toLocaleDateString('fr-FR')}</td>
+                <tr key={s.id} className={`border-t ${s.horsEmploi ? 'bg-red-50' : ''}`}>
+                  <td className="p-3">{s.date.toLocaleDateString()}</td>
                   <td className="p-3">
                     {s.cours ? (
                       <span className={s.horsEmploi ? 'text-red-700' : 'text-gray-700'}>
@@ -285,7 +276,7 @@ export default async function ProfSeancesPage({
                     )}
                     {s.horsEmploi && (
                       <span className="inline-block bg-red-100 text-red-800 px-2 py-0.5 rounded text-xs font-bold ml-2">
-                        🚫 HORS EMPLOI
+                        🚫 {t('offScheduleBadge')}
                       </span>
                     )}
                   </td>
@@ -309,7 +300,7 @@ export default async function ProfSeancesPage({
                           type="submit"
                           className="text-red-600 hover:text-red-800 hover:bg-red-50 px-2 py-1 rounded text-xs font-medium"
                         >
-                          🗑️ Suppr.
+                          🗑️ {t('deleteShort')}
                         </button>
                       </form>
                     ) : (

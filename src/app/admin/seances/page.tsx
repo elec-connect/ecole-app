@@ -3,6 +3,7 @@ import { getSession } from '@/lib/auth';
 import { redirect } from 'next/navigation';
 import { revalidatePath } from 'next/cache';
 import Link from 'next/link';
+import { getTranslations } from 'next-intl/server';
 
 export const dynamic = 'force-dynamic';
 
@@ -65,6 +66,7 @@ export default async function AdminSeancesPage({
 }: {
   searchParams: Promise<{ success?: string; statut?: string; horsEmploi?: string }>;
 }) {
+  const t = await getTranslations('Seances');
   const params = await searchParams;
   const session = await getSession();
   if (!session || (session.role !== 'ADMIN' && session.role !== 'SUPER_ADMIN')) {
@@ -109,40 +111,37 @@ export default async function AdminSeancesPage({
   };
 
   const statutLabel = (s: string) => {
-    if (s === 'CONFIRMEE') return '✅ Confirmée';
-    if (s === 'REJETEE') return '❌ Rejetée';
-    return '⏳ En attente';
+    if (s === 'CONFIRMEE') return `✅ ${t('statusConfirmed')}`;
+    if (s === 'REJETEE') return `❌ ${t('statusRejected')}`;
+    return `⏳ ${t('statusPending')}`;
   };
 
   return (
     <div className="space-y-6">
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-2xl font-bold">🕒 Contrôle des séances professeurs</h1>
+          <h1 className="text-2xl font-bold">🕒 {t('title')}</h1>
           <p className="text-sm text-gray-500">
-            {nbEnAttente} séance(s) en attente de validation
+            {nbEnAttente} {t('pendingCount')}
           </p>
         </div>
         <Link
           href="/admin/seances/synthese"
           className="bg-blue-600 text-white px-4 py-2 rounded-lg hover:bg-blue-700 text-sm"
         >
-          📊 Synthèse mensuelle
+          📊 {t('monthlySummary')}
         </Link>
       </div>
 
-      {/* Alerte : séances hors emploi */}
       {nbHorsEmploiEnAttente > 0 && (
         <div className="bg-red-50 border border-red-300 text-red-800 p-4 rounded-lg text-sm flex items-start gap-3">
           <span className="text-xl">🚫</span>
           <div>
             <p className="font-medium">
-              {nbHorsEmploiEnAttente} séance(s) en attente sont <strong>hors emploi du temps</strong>.
+              {nbHorsEmploiEnAttente} {t('pendingOutOfSchedule')}
             </p>
             <p className="text-xs mt-1">
-              Ces séances ne correspondent à aucun cours de l&apos;emploi du temps du professeur.
-              Vérifiez leur légitimité avant de confirmer. Elles apparaissent avec un fond rouge
-              et le badge <span className="inline-block bg-red-100 text-red-800 px-1.5 py-0.5 rounded mx-1 text-xs">🚫 HORS EMPLOI</span>.
+              {t('pendingOutOfScheduleDesc')}
             </p>
           </div>
         </div>
@@ -150,58 +149,57 @@ export default async function AdminSeancesPage({
 
       {params.success && (
         <div className="bg-green-50 border border-green-200 text-green-700 p-3 rounded-lg text-sm">
-          ✅ Séance traitée avec succès.
+          ✅ {t('successMessage')}
         </div>
       )}
 
-      {/* Filtres */}
       <div className="flex gap-2 text-sm flex-wrap">
         <a
           href="/admin/seances"
           className={`px-3 py-1 rounded-full ${!filtreStatut && !filtreHorsEmploi ? 'bg-blue-600 text-white' : 'bg-gray-100'}`}
         >
-          Toutes
+          {t('filterAll')}
         </a>
         <a
           href="/admin/seances?statut=EN_ATTENTE"
           className={`px-3 py-1 rounded-full ${filtreStatut === 'EN_ATTENTE' ? 'bg-amber-600 text-white' : 'bg-amber-50 text-amber-700'}`}
         >
-          En attente ({nbEnAttente})
+          {t('filterPending')} ({nbEnAttente})
         </a>
         <a
           href="/admin/seances?statut=CONFIRMEE"
           className={`px-3 py-1 rounded-full ${filtreStatut === 'CONFIRMEE' ? 'bg-green-600 text-white' : 'bg-green-50 text-green-700'}`}
         >
-          Confirmées
+          {t('filterConfirmed')}
         </a>
         <a
           href="/admin/seances?statut=REJETEE"
           className={`px-3 py-1 rounded-full ${filtreStatut === 'REJETEE' ? 'bg-red-600 text-white' : 'bg-red-50 text-red-700'}`}
         >
-          Rejetées
+          {t('filterRejected')}
         </a>
         <a
           href="/admin/seances?horsEmploi=1"
           className={`px-3 py-1 rounded-full ${filtreHorsEmploi ? 'bg-red-700 text-white' : 'bg-red-50 text-red-700 font-medium'}`}
         >
-          🚫 Hors emploi ({nbHorsEmploi})
+          🚫 {t('filterOutOfSchedule')} ({nbHorsEmploi})
         </a>
       </div>
 
       <div className="bg-white rounded-xl shadow-sm overflow-hidden">
         {seances.length === 0 ? (
-          <p className="p-4 text-sm text-gray-500">Aucune séance.</p>
+          <p className="p-4 text-sm text-gray-500">{t('noSessions')}</p>
         ) : (
           <table className="w-full text-sm">
             <thead className="bg-gray-50 border-b">
               <tr>
-                <th className="p-3 text-left">Date</th>
-                <th className="p-3 text-left">Professeur</th>
-                <th className="p-3 text-left">Cours</th>
-                <th className="p-3 text-center">Déclarées</th>
-                <th className="p-3 text-center">Validées</th>
-                <th className="p-3 text-left">Statut</th>
-                <th className="p-3 text-left">Actions</th>
+                <th className="p-3 text-left">{t('dateColumn')}</th>
+                <th className="p-3 text-left">{t('teacherColumn')}</th>
+                <th className="p-3 text-left">{t('courseColumn')}</th>
+                <th className="p-3 text-center">{t('declaredColumn')}</th>
+                <th className="p-3 text-center">{t('validatedColumn')}</th>
+                <th className="p-3 text-left">{t('statusColumn')}</th>
+                <th className="p-3 text-left">{t('actionsColumn')}</th>
               </tr>
             </thead>
             <tbody>
@@ -224,7 +222,7 @@ export default async function AdminSeancesPage({
                     )}
                     {s.horsEmploi && (
                       <span className="inline-block bg-red-100 text-red-800 px-2 py-0.5 rounded text-xs font-bold ml-2">
-                        🚫 HORS EMPLOI
+                        🚫 {t('outOfSchedule')}
                       </span>
                     )}
                     {s.description && <div className="text-gray-400 mt-1">{s.description}</div>}
@@ -241,7 +239,7 @@ export default async function AdminSeancesPage({
                     </span>
                     {s.traitePar && (
                       <div className="text-xs text-gray-400 mt-1">
-                        par {s.traitePar.prenom} {s.traitePar.nom}
+                        {t('by')} {s.traitePar.prenom} {s.traitePar.nom}
                       </div>
                     )}
                   </td>
@@ -260,7 +258,7 @@ export default async function AdminSeancesPage({
                             className="w-16 border rounded px-2 py-1 text-xs"
                           />
                           <button className="bg-green-600 text-white px-2 py-1 rounded text-xs hover:bg-green-700">
-                            ✅ Confirmer
+                            ✅ {t('confirm')}
                           </button>
                         </form>
                         <form action={traiterSeance} className="flex items-center gap-1">
@@ -268,11 +266,11 @@ export default async function AdminSeancesPage({
                           <input type="hidden" name="action" value="rejeter" />
                           <input
                             name="motifRejet"
-                            placeholder="Motif..."
+                            placeholder={t('reasonPlaceholder')}
                             className="w-24 border rounded px-2 py-1 text-xs"
                           />
                           <button className="bg-red-600 text-white px-2 py-1 rounded text-xs hover:bg-red-700">
-                            ❌ Rejeter
+                            ❌ {t('reject')}
                           </button>
                         </form>
                       </div>
@@ -290,13 +288,13 @@ export default async function AdminSeancesPage({
                           className="w-16 border rounded px-2 py-1 text-xs"
                         />
                         <button className="bg-blue-600 text-white px-2 py-1 rounded text-xs hover:bg-blue-700">
-                          ✏️ Modifier
+                          ✏️ {t('edit')}
                         </button>
                       </form>
                     )}
                     {s.statut === 'REJETEE' && (
                       <span className="text-xs text-gray-400">
-                        Traitée le {s.traiteLe?.toLocaleDateString('fr-FR') ?? '—'}
+                        {t('processedOn')} {s.traiteLe?.toLocaleDateString('fr-FR') ?? '—'}
                       </span>
                     )}
                   </td>

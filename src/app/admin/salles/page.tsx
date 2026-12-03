@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useEffect } from 'react';
+import { useTranslations } from 'next-intl';
 
 type Matiere = { id: string; nom: string; coefficient: number };
 
@@ -26,6 +27,7 @@ const EMPTY = {
 };
 
 export default function SallesPage() {
+  const t = useTranslations('Salles');
   const [salles, setSalles] = useState<Salle[]>([]);
   const [matieres, setMatieres] = useState<Matiere[]>([]);
   const [form, setForm] = useState(EMPTY);
@@ -74,11 +76,11 @@ export default function SallesPage() {
 
     if (!res.ok) {
       const err = await res.json();
-      setMessage('❌ ' + (err.erreur ?? 'Erreur'));
+      setMessage('❌ ' + (err.erreur ?? t('error')));
       return;
     }
 
-    setMessage(edition ? '✅ Salle modifiée' : '✅ Salle créée');
+    setMessage(edition ? `✅ ${t('roomModified')}` : `✅ ${t('roomCreated')}`);
     setForm(EMPTY);
     setEdition(false);
     charger();
@@ -98,11 +100,11 @@ export default function SallesPage() {
   }
 
   async function supprimer(s: Salle) {
-    if (!confirm('Supprimer "' + s.nom + '" ?')) return;
+    if (!confirm(t('confirmDelete', { name: s.nom }))) return;
     const res = await fetch('/api/salles/' + s.id, { method: 'DELETE' });
     if (!res.ok) {
       const err = await res.json();
-      alert(err.erreur ?? 'Erreur');
+      alert(err.erreur ?? t('error'));
       return;
     }
     charger();
@@ -111,44 +113,44 @@ export default function SallesPage() {
   return (
     <div className="max-w-5xl mx-auto space-y-6">
       <div>
-        <h1 className="text-2xl font-bold text-gray-900">Salles</h1>
+        <h1 className="text-2xl font-bold text-gray-900">{t('title')}</h1>
         <p className="text-gray-500 mt-1">
-          {salles.length} salle(s) · Chaque salle peut accueillir une ou plusieurs matières
+          {salles.length} {t('roomsCount')} · {t('subtitle')}
         </p>
       </div>
 
       <div className={'bg-white rounded-xl shadow-sm border-2 p-6 space-y-4 ' + (edition ? 'border-blue-400' : 'border-gray-100')}>
         <h2 className="font-semibold">
-          {edition ? '✏️ Modifier la salle' : '➕ Nouvelle salle'}
+          {edition ? `✏️ ${t('editRoom')}` : `➕ ${t('newRoom')}`}
         </h2>
 
         <form onSubmit={enregistrer} className="space-y-3">
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">Nom *</label>
+              <label className="block text-sm font-medium text-gray-700 mb-1">{t('nameLabel')} *</label>
               <input
                 value={form.nom}
                 onChange={(e) => setForm({ ...form, nom: e.target.value })}
-                placeholder="Salle 1, Labo Chimie, Gymnase…"
+                placeholder={t('namePlaceholder')}
                 required
                 className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm"
               />
             </div>
 
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">Type</label>
+              <label className="block text-sm font-medium text-gray-700 mb-1">{t('typeLabel')}</label>
               <select
                 value={form.type}
                 onChange={(e) => setForm({ ...form, type: e.target.value })}
                 className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm"
               >
-                <option value="">— Aucun —</option>
+                <option value="">— {t('none')} —</option>
                 {TYPES.map((t) => <option key={t} value={t}>{t}</option>)}
               </select>
             </div>
 
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">Capacité</label>
+              <label className="block text-sm font-medium text-gray-700 mb-1">{t('capacityLabel')}</label>
               <input
                 type="number"
                 min="1"
@@ -160,7 +162,7 @@ export default function SallesPage() {
             </div>
 
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">Bâtiment</label>
+              <label className="block text-sm font-medium text-gray-700 mb-1">{t('buildingLabel')}</label>
               <input
                 value={form.batiment}
                 onChange={(e) => setForm({ ...form, batiment: e.target.value })}
@@ -170,16 +172,15 @@ export default function SallesPage() {
             </div>
           </div>
 
-          {/* Matières */}
           <div className="bg-blue-50 rounded-xl p-4 border border-blue-200">
             <h3 className="text-sm font-semibold text-blue-900 mb-1">
-              📚 Matières compatibles ({form.matiereIds.length})
+              📚 {t('compatibleSubjects')} ({form.matiereIds.length})
             </h3>
             <p className="text-xs text-blue-700 mb-3">
-              Laissez vide si la salle est polyvalente (accueille toutes les matières)
+              {t('compatibleSubjectsHint')}
             </p>
             {matieres.length === 0 ? (
-              <p className="text-xs text-blue-700">Aucune matière disponible.</p>
+              <p className="text-xs text-blue-700">{t('noSubjects')}</p>
             ) : (
               <div className="grid grid-cols-2 md:grid-cols-3 gap-2">
                 {matieres.map((m) => {
@@ -208,11 +209,11 @@ export default function SallesPage() {
 
           <div className="flex items-center gap-3">
             <button type="submit" disabled={loading} className="bg-blue-600 text-white px-4 py-2 rounded-lg hover:bg-blue-700 disabled:opacity-50">
-              {loading ? '...' : edition ? 'Enregistrer' : 'Créer'}
+              {loading ? '...' : edition ? t('save') : t('create')}
             </button>
             {edition && (
               <button type="button" onClick={() => { setForm(EMPTY); setEdition(false); }} className="bg-gray-200 text-gray-900 px-4 py-2 rounded-lg hover:bg-gray-300">
-                Annuler
+                {t('cancel')}
               </button>
             )}
             {message && <span className="text-sm">{message}</span>}
@@ -224,16 +225,16 @@ export default function SallesPage() {
         <table className="w-full bg-white">
           <thead className="bg-gray-50">
             <tr>
-              <th className="text-left px-4 py-3 text-xs font-semibold text-gray-600 uppercase">Nom</th>
-              <th className="text-left px-4 py-3 text-xs font-semibold text-gray-600 uppercase">Type</th>
-              <th className="text-left px-4 py-3 text-xs font-semibold text-gray-600 uppercase">Matières</th>
-              <th className="text-center px-4 py-3 text-xs font-semibold text-gray-600 uppercase">Cours</th>
-              <th className="text-left px-4 py-3 text-xs font-semibold text-gray-600 uppercase">Actions</th>
+              <th className="text-left px-4 py-3 text-xs font-semibold text-gray-600 uppercase">{t('nameColumn')}</th>
+              <th className="text-left px-4 py-3 text-xs font-semibold text-gray-600 uppercase">{t('typeColumn')}</th>
+              <th className="text-left px-4 py-3 text-xs font-semibold text-gray-600 uppercase">{t('subjectsColumn')}</th>
+              <th className="text-center px-4 py-3 text-xs font-semibold text-gray-600 uppercase">{t('coursesColumn')}</th>
+              <th className="text-left px-4 py-3 text-xs font-semibold text-gray-600 uppercase">{t('actionsColumn')}</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-gray-100">
             {salles.length === 0 ? (
-              <tr><td colSpan={5} className="text-center py-8 text-gray-400 text-sm">Aucune salle</td></tr>
+              <tr><td colSpan={5} className="text-center py-8 text-gray-400 text-sm">{t('noRooms')}</td></tr>
             ) : (
               salles.map((s) => (
                 <tr key={s.id} className="hover:bg-gray-50">
@@ -246,7 +247,7 @@ export default function SallesPage() {
                   </td>
                   <td className="px-4 py-3 text-sm">
                     {s.matieres.length === 0 ? (
-                      <span className="text-xs text-gray-400 italic">Polyvalente</span>
+                      <span className="text-xs text-gray-400 italic">{t('polyvalent')}</span>
                     ) : (
                       <div className="flex flex-wrap gap-1">
                         {s.matieres.map((m) => (
@@ -260,8 +261,8 @@ export default function SallesPage() {
                   <td className="px-4 py-3 text-sm text-center text-gray-500">{s._count.cours}</td>
                   <td className="px-4 py-3 text-sm">
                     <div className="flex gap-2">
-                      <button onClick={() => editer(s)} className="px-2 py-1 text-xs bg-blue-600 text-white rounded hover:bg-blue-700">Éditer</button>
-                      <button onClick={() => supprimer(s)} className="px-2 py-1 text-xs bg-red-600 text-white rounded hover:bg-red-700">Suppr.</button>
+                      <button onClick={() => editer(s)} className="px-2 py-1 text-xs bg-blue-600 text-white rounded hover:bg-blue-700">{t('edit')}</button>
+                      <button onClick={() => supprimer(s)} className="px-2 py-1 text-xs bg-red-600 text-white rounded hover:bg-red-700">{t('delete')}</button>
                     </div>
                   </td>
                 </tr>

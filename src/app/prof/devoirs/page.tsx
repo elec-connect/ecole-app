@@ -1,11 +1,11 @@
 'use client';
 
 import { useState, useEffect } from 'react';
+import { useTranslations, useFormatter } from 'next-intl';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
 import { Card, CardTitle, CardDescription } from '@/components/ui/Card';
 import { Badge } from '@/components/ui/Badge';
-import { formatDate } from '@/lib/utils';
 
 type Cours = {
   id: string;
@@ -23,6 +23,9 @@ type Devoir = {
 };
 
 export default function DevoirsPage() {
+  const t = useTranslations('ProfDevoirs');
+  const format = useFormatter();
+
   const [cours, setCours] = useState<Cours[]>([]);
   const [devoirs, setDevoirs] = useState<Devoir[]>([]);
   const [coursId, setCoursId] = useState('');
@@ -41,6 +44,7 @@ export default function DevoirsPage() {
 
   useEffect(() => {
     charger();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   async function creer(e: React.FormEvent) {
@@ -63,12 +67,12 @@ export default function DevoirsPage() {
     setLoading(false);
 
     if (!res.ok) {
-      const err = await res.json();
-      setMessage(`❌ ${err.erreur ?? 'Erreur'}`);
+      const err = await res.json().catch(() => ({}));
+      setMessage(`❌ ${err.erreur ?? t('errorGeneric')}`);
       return;
     }
 
-    setMessage('✅ Devoir créé');
+    setMessage('✅ ' + t('successCreated'));
     setTitre('');
     setDescription('');
     setDeadline('');
@@ -78,10 +82,10 @@ export default function DevoirsPage() {
   }
 
   async function supprimer(id: string) {
-    if (!confirm('Supprimer ce devoir ?')) return;
+    if (!confirm(t('confirmDelete'))) return;
     const res = await fetch(`/api/devoirs/${id}`, { method: 'DELETE' });
     if (!res.ok) {
-      alert('Erreur');
+      alert(t('errorGeneric'));
       return;
     }
     setDevoirs(devoirs.filter((d) => d.id !== id));
@@ -94,22 +98,22 @@ export default function DevoirsPage() {
   return (
     <div className="max-w-5xl mx-auto space-y-6">
       <div>
-        <h1 className="text-2xl font-bold text-gray-900">Devoirs</h1>
-        <p className="text-gray-500 mt-1">{devoirs.length} devoir(s) créé(s)</p>
+        <h1 className="text-2xl font-bold text-gray-900">{t('title')}</h1>
+        <p className="text-gray-500 mt-1">{t('countCreated', { count: devoirs.length })}</p>
       </div>
 
       <Card>
-        <CardTitle className="mb-4">➕ Nouveau devoir</CardTitle>
+        <CardTitle className="mb-4">➕ {t('newHomework')}</CardTitle>
         <form onSubmit={creer} className="space-y-3">
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">Cours</label>
+            <label className="block text-sm font-medium text-gray-700 mb-1">{t('course')}</label>
             <select
               value={coursId}
               onChange={(e) => setCoursId(e.target.value)}
               required
               className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm"
             >
-              <option value="">— Sélectionner —</option>
+              <option value="">{t('selectCourse')}</option>
               {cours.map((c) => (
                 <option key={c.id} value={c.id}>
                   {c.matiere.nom} — {c.classe.nom}
@@ -119,7 +123,7 @@ export default function DevoirsPage() {
           </div>
 
           <Input
-            label="Titre"
+            label={t('titleLabel')}
             value={titre}
             onChange={(e) => setTitre(e.target.value)}
             required
@@ -127,21 +131,21 @@ export default function DevoirsPage() {
 
           <div>
             <label className="block text-sm font-medium text-gray-700 mb-1">
-              Description (optionnel)
+              {t('descriptionLabel')}
             </label>
             <textarea
               value={description}
               onChange={(e) => setDescription(e.target.value)}
               rows={3}
               className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm"
-              placeholder="Consignes du devoir…"
+              placeholder={t('descriptionPlaceholder')}
             />
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
             <div>
               <label className="block text-sm font-medium text-gray-700 mb-1">
-                Date limite
+                {t('deadlineLabel')}
               </label>
               <input
                 type="datetime-local"
@@ -152,7 +156,7 @@ export default function DevoirsPage() {
               />
             </div>
             <Input
-              label="URL fichier (optionnel)"
+              label={t('fileUrlLabel')}
               value={fichierUrl}
               onChange={(e) => setFichierUrl(e.target.value)}
               placeholder="https://…"
@@ -161,7 +165,7 @@ export default function DevoirsPage() {
 
           <div className="flex items-center gap-3">
             <Button type="submit" loading={loading}>
-              Créer le devoir
+              {t('createButton')}
             </Button>
             {message && <span className="text-sm">{message}</span>}
           </div>
@@ -169,10 +173,10 @@ export default function DevoirsPage() {
       </Card>
 
       <div className="space-y-3">
-        <h2 className="text-lg font-semibold text-gray-900">📋 Mes devoirs</h2>
+        <h2 className="text-lg font-semibold text-gray-900">📋 {t('myHomeworkList')}</h2>
         {devoirs.length === 0 ? (
           <Card>
-            <p className="text-gray-500 text-sm">Aucun devoir créé pour le moment.</p>
+            <p className="text-gray-500 text-sm">{t('noHomework')}</p>
           </Card>
         ) : (
           devoirs.map((d) => {
@@ -184,14 +188,14 @@ export default function DevoirsPage() {
                     <div className="flex items-center gap-2 mb-1 flex-wrap">
                       <h3 className="font-semibold text-gray-900">{d.titre}</h3>
                       <Badge color={enRetard ? 'red' : 'blue'}>
-                        {enRetard ? 'Dépassé' : 'En cours'}
+                        {enRetard ? t('statusOverdue') : t('statusInProgress')}
                       </Badge>
                     </div>
                     <CardDescription>
                       {d.cours.matiere.nom} · {d.cours.classe.nom}
                     </CardDescription>
                     <p className="text-xs text-gray-500 mt-2">
-                      📅 Limite : {formatDate(d.deadline)}
+                      📅 {t('deadlineInfo')} : {format.dateTime(new Date(d.deadline), { dateStyle: 'medium', timeStyle: 'short' })}
                     </p>
                     {d.description && (
                       <p className="text-sm text-gray-700 mt-2">{d.description}</p>
@@ -203,12 +207,12 @@ export default function DevoirsPage() {
                         rel="noopener noreferrer"
                         className="text-xs text-blue-600 hover:underline mt-2 inline-block"
                       >
-                        📎 Fichier joint
+                        📎 {t('fileAttached')}
                       </a>
                     )}
                   </div>
                   <Button variant="danger" size="sm" onClick={() => supprimer(d.id)}>
-                    Suppr.
+                    {t('deleteShort')}
                   </Button>
                 </div>
               </Card>

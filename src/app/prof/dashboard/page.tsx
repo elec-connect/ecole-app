@@ -1,10 +1,12 @@
 import { getSession } from '@/lib/auth';
 import { getPrismaDynamic } from '@/lib/prisma-dynamic';
 import Link from 'next/link';
+import { getTranslations } from 'next-intl/server';
 
 const JOURS = ['Dim', 'Lun', 'Mar', 'Mer', 'Jeu', 'Ven', 'Sam'];
 
 export default async function ProfDashboard() {
+  const t = await getTranslations('ProfDashboard');
   const session = await getSession();
   if (!session) return null;
 
@@ -30,38 +32,38 @@ export default async function ProfDashboard() {
   return (
     <div className="max-w-6xl mx-auto space-y-6">
       <div>
-        <h1 className="text-2xl font-bold text-gray-900">Bonjour, {prof?.prenom} 👋</h1>
-        <p className="text-gray-500 mt-1">Bienvenue dans votre espace professeur</p>
+        <h1 className="text-2xl font-bold text-gray-900">{t('greeting')}, {prof?.prenom} 👋</h1>
+        <p className="text-gray-500 mt-1">{t('welcome')}</p>
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
         <div className="bg-blue-50 rounded-xl shadow-sm border border-gray-100 p-6">
           <p className="text-3xl font-bold text-blue-600">{cours.length}</p>
-          <p className="text-sm text-gray-600 mt-1">Cours assignés</p>
+          <p className="text-sm text-gray-600 mt-1">{t('assignedCourses')}</p>
         </div>
         <div className="bg-green-50 rounded-xl shadow-sm border border-gray-100 p-6">
           <p className="text-3xl font-bold text-green-600">{totalEleves}</p>
-          <p className="text-sm text-gray-600 mt-1">Élèves au total</p>
+          <p className="text-sm text-gray-600 mt-1">{t('totalStudents')}</p>
         </div>
         <div className="bg-purple-50 rounded-xl shadow-sm border border-gray-100 p-6">
           <p className="text-3xl font-bold text-purple-600">{totalPresences}</p>
-          <p className="text-sm text-gray-600 mt-1">Présences enregistrées</p>
+          <p className="text-sm text-gray-600 mt-1">{t('recordedAttendances')}</p>
         </div>
       </div>
 
       <div className="bg-white rounded-xl shadow-sm border border-gray-100 p-6">
         <div className="flex items-center justify-between mb-4">
-          <h2 className="text-lg font-semibold text-gray-900">Mes cours</h2>
+          <h2 className="text-lg font-semibold text-gray-900">{t('myCourses')}</h2>
           <Link
             href="/prof/appel"
             className="text-sm bg-blue-600 text-white px-4 py-2 rounded-lg hover:bg-blue-700 transition"
           >
-            ✅ Faire l&apos;appel
+            ✅ {t('takeAttendance')}
           </Link>
         </div>
 
         {cours.length === 0 ? (
-          <p className="text-gray-500 text-sm">Aucun cours assigné pour le moment.</p>
+          <p className="text-gray-500 text-sm">{t('noCourses')}</p>
         ) : (
           <div className="space-y-2">
             {cours.map((c) => (
@@ -75,14 +77,14 @@ export default async function ProfDashboard() {
                   </p>
                   <p className="text-xs text-gray-500 mt-1">
                     {JOURS[c.jourSemaine]} · {c.heureDebut}-{c.heureFin} ·{' '}
-                    {c.classe._count.inscriptions} élèves
+                    {c.classe._count.inscriptions} {t('students')}
                   </p>
                 </div>
                 <Link
                   href={'/prof/notes/' + c.id}
                   className="text-xs bg-white border border-gray-300 text-gray-700 px-3 py-1.5 rounded-lg hover:bg-gray-50"
                 >
-                  📝 Notes
+                  📝 {t('notes')}
                 </Link>
               </div>
             ))}
@@ -96,16 +98,16 @@ export default async function ProfDashboard() {
           className="p-6 bg-white rounded-xl shadow-sm border border-gray-100 hover:shadow-md transition"
         >
           <p className="text-2xl mb-2">✅</p>
-          <p className="font-semibold text-gray-900">Faire l&apos;appel</p>
-          <p className="text-xs text-gray-500 mt-1">Marquer les présences du jour</p>
+          <p className="font-semibold text-gray-900">{t('takeAttendance')}</p>
+          <p className="text-xs text-gray-500 mt-1">{t('markAttendance')}</p>
         </Link>
         <Link
           href="/prof/devoirs"
           className="p-6 bg-white rounded-xl shadow-sm border border-gray-100 hover:shadow-md transition"
         >
           <p className="text-2xl mb-2">📚</p>
-          <p className="font-semibold text-gray-900">Gérer les devoirs</p>
-          <p className="text-xs text-gray-500 mt-1">{totalDevoirs} devoir(s) créé(s)</p>
+          <p className="font-semibold text-gray-900">{t('manageHomework')}</p>
+          <p className="text-xs text-gray-500 mt-1">{totalDevoirs} {t('homeworkCreated')}</p>
         </Link>
       </div>
     </div>

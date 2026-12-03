@@ -1,10 +1,10 @@
 import { getSession } from '@/lib/auth';
 import { getPrismaDynamic } from '@/lib/prisma-dynamic';
 import Link from 'next/link';
-
-const JOURS = ['Dim', 'Lun', 'Mar', 'Mer', 'Jeu', 'Ven', 'Sam'];
+import { getTranslations } from 'next-intl/server';
 
 export default async function NotesListPage() {
+  const t = await getTranslations('ProfNotesList');
   const session = await getSession();
   if (!session) return null;
 
@@ -19,16 +19,27 @@ export default async function NotesListPage() {
     orderBy: [{ jourSemaine: 'asc' }, { heureDebut: 'asc' }],
   });
 
+  // Noms de jours traduits
+  const jours = [
+    t('dayShort_sun'),
+    t('dayShort_mon'),
+    t('dayShort_tue'),
+    t('dayShort_wed'),
+    t('dayShort_thu'),
+    t('dayShort_fri'),
+    t('dayShort_sat'),
+  ];
+
   return (
     <div className="max-w-6xl mx-auto space-y-6">
       <div>
-        <h1 className="text-2xl font-bold text-gray-900">Saisie des notes</h1>
-        <p className="text-gray-500 mt-1">Choisissez un cours pour saisir les notes</p>
+        <h1 className="text-2xl font-bold text-gray-900">{t('title')}</h1>
+        <p className="text-gray-500 mt-1">{t('subtitle')}</p>
       </div>
 
       {cours.length === 0 ? (
         <div className="bg-white rounded-xl shadow-sm border border-gray-100 p-6">
-          <p className="text-gray-500 text-sm">Aucun cours assigné.</p>
+          <p className="text-gray-500 text-sm">{t('noCourses')}</p>
         </div>
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -38,14 +49,14 @@ export default async function NotesListPage() {
                 <div className="flex items-start justify-between mb-2">
                   <h2 className="text-lg font-semibold text-gray-900">{c.matiere.nom}</h2>
                   <span className="text-xs bg-blue-50 text-blue-700 px-2 py-1 rounded-full font-medium">
-                    Coef. {c.matiere.coefficient}
+                    {t('coefficient', { value: c.matiere.coefficient })}
                   </span>
                 </div>
                 <p className="text-sm text-gray-500">
-                  {c.classe.nom} · {c.classe._count.inscriptions} élèves
+                  {t('classAndStudents', { classe: c.classe.nom, count: c.classe._count.inscriptions })}
                 </p>
                 <p className="text-xs text-gray-400 mt-2">
-                  {JOURS[c.jourSemaine]} {c.heureDebut}-{c.heureFin}
+                  {jours[c.jourSemaine]} {c.heureDebut}-{c.heureFin}
                 </p>
               </div>
             </Link>

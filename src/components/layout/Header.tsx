@@ -8,9 +8,10 @@ interface Props {
   role?: string;
   homeHref?: string;
   homeLabel?: string;
+  logoutLabel?: string; // ⭐ NOUVEAU : texte du bouton de déconnexion
 }
 
-export function Header({ nomUtilisateur, role, homeHref, homeLabel }: Props) {
+export function Header({ nomUtilisateur, role, homeHref, homeLabel, logoutLabel }: Props) {
   const router = useRouter();
   const pathname = usePathname();
 
@@ -45,7 +46,7 @@ export function Header({ nomUtilisateur, role, homeHref, homeLabel }: Props) {
           onClick={logout}
           className="px-3 py-1.5 text-sm bg-gray-200 text-gray-900 rounded-lg hover:bg-gray-300 transition"
         >
-          Déconnexion
+          {logoutLabel ?? 'Déconnexion'}
         </button>
       </div>
     </header>

@@ -2,8 +2,8 @@
 
 import { useState, useEffect, type FormEvent } from 'react';
 import Link from 'next/link';
+import { useTranslations } from 'next-intl';
 
-// ⚠️ Fallback utilisé uniquement si /api/niveaux échoue
 const NIVEAUX_FALLBACK = [
   { id: 'fb-1ere_primaire', code: '1ere_primaire', nom: '1ère année primaire', ordre: 1 },
   { id: 'fb-2eme_primaire', code: '2eme_primaire', nom: '2ème année primaire', ordre: 2 },
@@ -23,13 +23,13 @@ const NIVEAUX_FALLBACK = [
 type Niveau = { id: string; code: string; nom: string; ordre: number };
 
 export default function InscriptionPage() {
+  const t = useTranslations('Inscription');
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [serverError, setServerError] = useState('');
   const [loading, setLoading] = useState(false);
   const [success, setSuccess] = useState(false);
   const [niveaux, setNiveaux] = useState<Niveau[]>([]);
 
-  // ⭐ Chargement dynamique des niveaux
   useEffect(() => {
     fetch('/api/niveaux')
       .then((r) => (r.ok ? r.json() : Promise.reject(new Error('API error'))))
@@ -63,17 +63,17 @@ export default function InscriptionPage() {
     };
 
     const nextErrors: Record<string, string> = {};
-    if (!data.nom) nextErrors.nom = "Nom de l'élève requis";
-    if (!data.prenom) nextErrors.prenom = "Prénom de l'élève requis";
+    if (!data.nom) nextErrors.nom = t('errorNom');
+    if (!data.prenom) nextErrors.prenom = t('errorPrenom');
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(data.emailEleve)) {
-      nextErrors.emailEleve = "Email de l'élève invalide";
+      nextErrors.emailEleve = t('errorEmailEleve');
     }
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(data.emailParent)) {
-      nextErrors.emailParent = 'Email du parent invalide';
+      nextErrors.emailParent = t('errorEmailParent');
     }
-    if (!data.nomParent) nextErrors.nomParent = 'Nom du parent requis';
-    if (!data.prenomParent) nextErrors.prenomParent = 'Prénom du parent requis';
-    if (!data.niveauDemande) nextErrors.niveauDemande = 'Niveau requis';
+    if (!data.nomParent) nextErrors.nomParent = t('errorNomParent');
+    if (!data.prenomParent) nextErrors.prenomParent = t('errorPrenomParent');
+    if (!data.niveauDemande) nextErrors.niveauDemande = t('errorNiveau');
 
     if (Object.keys(nextErrors).length > 0) {
       setErrors(nextErrors);
@@ -93,13 +93,13 @@ export default function InscriptionPage() {
       const result = await res.json();
 
       if (!res.ok) {
-        setServerError(result.erreur ?? "Erreur lors de l'envoi de la demande");
+        setServerError(result.erreur ?? t('errorServer'));
         return;
       }
 
       setSuccess(true);
     } catch {
-      setServerError('Erreur réseau. Veuillez réessayer.');
+      setServerError(t('errorNetwork'));
     } finally {
       setLoading(false);
     }
@@ -110,13 +110,10 @@ export default function InscriptionPage() {
       <div className="min-h-screen flex items-center justify-center bg-gray-100 p-4">
         <div className="bg-white p-8 rounded-2xl shadow-md max-w-md w-full text-center space-y-4">
           <div className="text-4xl">✅</div>
-          <h1 className="text-2xl font-bold text-gray-900">Demande envoyée !</h1>
-          <p className="text-gray-600">
-            Votre demande d&apos;inscription a bien été reçue. Un email de confirmation
-            vous sera envoyé. Vous serez contacté dès que le compte sera validé.
-          </p>
+          <h1 className="text-2xl font-bold text-gray-900">{t('successTitle')}</h1>
+          <p className="text-gray-600">{t('successMessage')}</p>
           <Link href="/login" className="inline-block text-blue-600 hover:underline text-sm">
-            Retour à la connexion
+            {t('backToLogin')}
           </Link>
         </div>
       </div>
@@ -127,8 +124,8 @@ export default function InscriptionPage() {
     <div className="min-h-screen flex items-center justify-center bg-gray-100 p-4">
       <div className="bg-white p-8 rounded-2xl shadow-md w-full max-w-lg space-y-4">
         <div className="text-center">
-          <h1 className="text-2xl font-bold text-gray-900">📝 Inscription</h1>
-          <p className="text-sm text-gray-500 mt-1">Pré-inscrivez votre enfant</p>
+          <h1 className="text-2xl font-bold text-gray-900">📝 {t('title')}</h1>
+          <p className="text-sm text-gray-500 mt-1">{t('subtitle')}</p>
         </div>
 
         {serverError && (
@@ -138,12 +135,11 @@ export default function InscriptionPage() {
         )}
 
         <form onSubmit={onSubmit} noValidate className="space-y-4">
-          {/* --- INFORMATIONS ÉLÈVE --- */}
           <div className="border-b pb-2">
-            <h2 className="text-sm font-semibold text-gray-700 mb-2">👦 Informations de l&apos;élève</h2>
+            <h2 className="text-sm font-semibold text-gray-700 mb-2">👦 {t('studentSection')}</h2>
             <div className="grid grid-cols-2 gap-3">
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">Nom</label>
+                <label className="block text-sm font-medium text-gray-700 mb-1">{t('lastName')}</label>
                 <input
                   name="nom"
                   className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
@@ -152,7 +148,7 @@ export default function InscriptionPage() {
                 {errors.nom && <p className="text-xs text-red-500 mt-1" role="alert">{errors.nom}</p>}
               </div>
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">Prénom</label>
+                <label className="block text-sm font-medium text-gray-700 mb-1">{t('firstName')}</label>
                 <input
                   name="prenom"
                   className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
@@ -162,7 +158,7 @@ export default function InscriptionPage() {
               </div>
             </div>
             <div className="mt-3">
-              <label className="block text-sm font-medium text-gray-700 mb-1">Email de l&apos;élève</label>
+              <label className="block text-sm font-medium text-gray-700 mb-1">{t('studentEmail')}</label>
               <input
                 name="emailEleve"
                 type="email"
@@ -173,12 +169,11 @@ export default function InscriptionPage() {
             </div>
           </div>
 
-          {/* --- INFORMATIONS PARENT --- */}
           <div className="border-b pb-2">
-            <h2 className="text-sm font-semibold text-gray-700 mb-2">👨‍👩‍👦 Informations du parent</h2>
+            <h2 className="text-sm font-semibold text-gray-700 mb-2">👨‍👩‍👦 {t('parentSection')}</h2>
             <div className="grid grid-cols-2 gap-3">
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">Nom du parent</label>
+                <label className="block text-sm font-medium text-gray-700 mb-1">{t('parentLastName')}</label>
                 <input
                   name="nomParent"
                   className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
@@ -187,7 +182,7 @@ export default function InscriptionPage() {
                 {errors.nomParent && <p className="text-xs text-red-500 mt-1" role="alert">{errors.nomParent}</p>}
               </div>
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">Prénom du parent</label>
+                <label className="block text-sm font-medium text-gray-700 mb-1">{t('parentFirstName')}</label>
                 <input
                   name="prenomParent"
                   className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
@@ -197,7 +192,7 @@ export default function InscriptionPage() {
               </div>
             </div>
             <div className="mt-3">
-              <label className="block text-sm font-medium text-gray-700 mb-1">Email du parent</label>
+              <label className="block text-sm font-medium text-gray-700 mb-1">{t('parentEmail')}</label>
               <input
                 name="emailParent"
                 type="email"
@@ -207,7 +202,7 @@ export default function InscriptionPage() {
               {errors.emailParent && <p className="text-xs text-red-500 mt-1" role="alert">{errors.emailParent}</p>}
             </div>
             <div className="mt-3">
-              <label className="block text-sm font-medium text-gray-700 mb-1">Téléphone (optionnel)</label>
+              <label className="block text-sm font-medium text-gray-700 mb-1">{t('phone')}</label>
               <input
                 name="telephone"
                 type="tel"
@@ -217,9 +212,8 @@ export default function InscriptionPage() {
             </div>
           </div>
 
-          {/* --- NIVEAU (dynamique) --- */}
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">Niveau demandé</label>
+            <label className="block text-sm font-medium text-gray-700 mb-1">{t('level')}</label>
             <select
               name="niveauDemande"
               className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 bg-white"
@@ -227,7 +221,7 @@ export default function InscriptionPage() {
               disabled={niveaux.length === 0}
             >
               <option value="" disabled>
-                {niveaux.length === 0 ? 'Chargement des niveaux...' : 'Sélectionner un niveau'}
+                {niveaux.length === 0 ? t('loadingLevels') : t('selectLevel')}
               </option>
               {niveaux.map((n) => (
                 <option key={n.id} value={n.code}>{n.nom}</option>
@@ -241,13 +235,13 @@ export default function InscriptionPage() {
             disabled={loading || niveaux.length === 0}
             className="w-full bg-blue-600 text-white py-2.5 rounded-lg font-medium hover:bg-blue-700 disabled:opacity-50 transition"
           >
-            {loading ? 'Envoi en cours...' : 'Envoyer la demande'}
+            {loading ? t('submitting') : t('submit')}
           </button>
         </form>
 
         <p className="text-center text-xs text-gray-500">
-          Déjà inscrit ?{' '}
-          <Link href="/login" className="text-blue-600 hover:underline">Se connecter</Link>
+          {t('alreadyRegistered')}{' '}
+          <Link href="/login" className="text-blue-600 hover:underline">{t('login')}</Link>
         </p>
       </div>
     </div>

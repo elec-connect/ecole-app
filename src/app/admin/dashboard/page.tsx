@@ -3,10 +3,12 @@ import { getSession } from '@/lib/auth';
 import { getConfig } from '@/lib/config';
 import { redirect } from 'next/navigation';
 import Link from 'next/link';
+import { getTranslations } from 'next-intl/server';
 
 export const dynamic = 'force-dynamic';
 
 export default async function AdminDashboardPage() {
+  const t = await getTranslations('Dashboard');
   const session = await getSession();
   if (!session || (session.role !== 'ADMIN' && session.role !== 'SUPER_ADMIN')) {
     redirect('/login');
@@ -16,10 +18,6 @@ export default async function AdminDashboardPage() {
   const config = await getConfig();
   const annee = config.anneeScolaireCourante;
 
-  // ==========================================
-  // 1. RÉCUPÉRATION DES DONNÉES
-  // ==========================================
-  
   // Demandes d'inscription
   const nbDemandesEnAttente = await db.demandeInscription.count({
     where: { statut: 'EN_ATTENTE' },
@@ -36,7 +34,7 @@ export default async function AdminDashboardPage() {
   const nbEleves = await db.user.count({ where: { role: 'ETUDIANT', actif: true } });
   const nbProfesseurs = await db.user.count({ where: { role: 'PROFESSEUR', actif: true } });
   
-  // Absences (d'aujourd'hui et totales)
+  // Absences
   const debutJournee = new Date();
   debutJournee.setHours(0, 0, 0, 0);
   const finJournee = new Date();
@@ -51,11 +49,11 @@ export default async function AdminDashboardPage() {
 
   const totalAbsences = await db.presence.count({ where: { statut: 'ABSENT' } });
 
-  // ⭐ MODIFICATION : Uniquement les classes qui ont au moins un élève
+  // Classes avec élèves
   const classes = await db.classe.findMany({
     where: { 
       anneeScolaire: annee ?? undefined,
-      inscriptions: { some: {} } // Garde uniquement les classes avec au moins 1 inscription
+      inscriptions: { some: {} }
     },
     include: {
       _count: { select: { inscriptions: true } }
@@ -63,34 +61,29 @@ export default async function AdminDashboardPage() {
     orderBy: { nom: 'asc' }
   });
 
-  // Nombre total de classes (y compris vides), pour info dans le KPI
   const nbClassesTotal = await db.classe.count({ 
     where: { anneeScolaire: annee ?? undefined } 
   });
 
   const nbClassesActives = classes.length;
 
-  // ==========================================
-  // 2. RENDU VISUEL
-  // ==========================================
   return (
     <div className="space-y-8">
-      
       {/* En-tête */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
-          <h1 className="text-3xl font-extrabold text-gray-900 tracking-tight">Tableau de bord</h1>
+          <h1 className="text-3xl font-extrabold text-gray-900 tracking-tight">{t('title')}</h1>
           <p className="text-sm text-gray-500 mt-1">
-            Année scolaire <span className="font-semibold text-blue-600">{annee ?? 'Non définie'}</span>
+            {t('schoolYear')} <span className="font-semibold text-blue-600">{annee ?? t('notDefined')}</span>
           </p>
         </div>
         <div className="flex items-center gap-2 bg-white px-4 py-2 rounded-xl shadow-sm border">
           <div className="w-2 h-2 rounded-full bg-green-500 animate-pulse"></div>
-          <span className="text-sm text-gray-600 font-medium">Système opérationnel</span>
+          <span className="text-sm text-gray-600 font-medium">{t('systemOperational')}</span>
         </div>
       </div>
 
-      {/* ALERTES (si nécessaire) */}
+      {/* ALERTES */}
       {nbDemandesEnAttente > 0 && (
         <div className="bg-gradient-to-r from-amber-50 to-orange-50 border border-amber-200 rounded-2xl p-5 shadow-sm relative overflow-hidden">
           <div className="absolute top-0 right-0 w-32 h-32 bg-amber-200 rounded-full blur-3xl opacity-30 -mr-10 -mt-10"></div>
@@ -99,10 +92,10 @@ export default async function AdminDashboardPage() {
               <div className="bg-amber-100 p-3 rounded-xl text-2xl shadow-inner">📝</div>
               <div>
                 <h2 className="font-bold text-lg text-amber-900">
-                  {nbDemandesEnAttente} demande{nbDemandesEnAttente > 1 ? 's' : ''} d&apos;inscription en attente
+                  {nbDemandesEnAttente} {t('pendingRequests')}
                 </h2>
                 <p className="text-sm text-amber-800 mt-1">
-                  Les parents attendent une validation. Traitez-les rapidement.
+                  {t('pendingRequestDesc')}
                 </p>
                 <div className="flex flex-wrap gap-2 mt-3">
                   {dernieresDemandes.map((d) => (
@@ -117,67 +110,65 @@ export default async function AdminDashboardPage() {
               href="/admin/demandes-inscription"
               className="w-full md:w-auto text-center bg-amber-600 text-white px-6 py-2.5 rounded-xl hover:bg-amber-700 font-medium shadow-sm transition shrink-0"
             >
-              Traiter les demandes
+              {t('processRequests')}
             </Link>
           </div>
         </div>
       )}
 
-      {/* CARTES STATISTIQUES (KPIs) */}
+      {/* CARTES STATISTIQUES */}
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
         <StatCard 
-          title="Élèves actifs" 
+          title={t('activeStudents')} 
           value={nbEleves.toString()} 
           icon="👨‍🎓" 
           color="blue" 
           href="/admin/utilisateurs?role=ETUDIANT"
         />
         <StatCard 
-          title="Professeurs" 
+          title={t('teachers')} 
           value={nbProfesseurs.toString()} 
           icon="👨‍🏫" 
           color="purple" 
           href="/admin/utilisateurs?role=PROFESSEUR"
         />
-        {/* ⭐ KPI modifié : Classes actives + total */}
         <StatCard 
-          title="Classes actives" 
+          title={t('activeClasses')} 
           value={nbClassesActives.toString()} 
           icon="🏫" 
           color="green" 
           href="/admin/classes"
-          subtitle={`${nbClassesTotal} au total`}
+          subtitle={t('totalClasses', { count: nbClassesTotal })}
         />
         <StatCard 
-          title="Absences aujourd'hui" 
+          title={t('absencesToday')} 
           value={absencesAujourdhui.toString()} 
           icon="📋" 
           color={absencesAujourdhui > 0 ? "red" : "gray"}
           href="/admin/absences"
-          subtitle={`${totalAbsences} au total`}
+          subtitle={t('totalAbsences', { count: totalAbsences })}
         />
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        
-        {/* RÉPARTITION DES CLASSES (uniquement celles avec élèves) */}
+        {/* RÉPARTITION DES CLASSES */}
         <div className="lg:col-span-2 bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden">
           <div className="p-5 border-b border-gray-100 flex items-center justify-between bg-gray-50/50">
             <h2 className="font-bold text-gray-900 flex items-center gap-2">
-              <span>🏫</span> Répartition par classe
-              <span className="text-xs font-normal text-gray-500">({classes.length} avec élèves)</span>
+              <span>🏫</span> {t('classDistribution')}
+              <span className="text-xs font-normal text-gray-500">({t('withStudents', { count: classes.length })})</span>
             </h2>
             <Link href="/admin/classes" className="text-xs font-medium text-blue-600 hover:text-blue-800">
-              Gérer les classes →
+              {t('manageClasses')} →
             </Link>
           </div>
           
           <div className="p-5">
             {classes.length === 0 ? (
               <p className="text-sm text-gray-500 text-center py-6">
-                Aucune classe ne contient d&apos;élèves pour cette année.
+                {t('noClassesWithStudents')}
                 <br />
-                <span className="text-xs">Les {nbClassesTotal} classes configurées sont vides.</span>
+                <span className="text-xs">{t('classesConfiguredEmpty', { count: nbClassesTotal })}</span>
               </p>
             ) : (
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -189,12 +180,12 @@ export default async function AdminDashboardPage() {
                       </div>
                       <div>
                         <p className="font-semibold text-gray-900">{c.nom}</p>
-                        <p className="text-xs text-gray-500">Niveau {c.niveau}</p>
+                        <p className="text-xs text-gray-500">{t('level')} {c.niveau}</p>
                       </div>
                     </div>
                     <div className="text-right">
                       <p className="text-lg font-bold text-gray-900">{c._count.inscriptions}</p>
-                      <p className="text-xs text-gray-500">élève{c._count.inscriptions > 1 ? 's' : ''}</p>
+                      <p className="text-xs text-gray-500">{c._count.inscriptions > 1 ? t('studentsPlural') : t('studentSingular')}</p>
                     </div>
                   </div>
                 ))}
@@ -207,26 +198,22 @@ export default async function AdminDashboardPage() {
         <div className="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden flex flex-col">
           <div className="p-5 border-b border-gray-100 bg-gray-50/50">
             <h2 className="font-bold text-gray-900 flex items-center gap-2">
-              <span>⚡</span> Actions rapides
+              <span>⚡</span> {t('quickActions')}
             </h2>
           </div>
           <div className="p-4 space-y-2 flex-1">
-            <QuickAction href="/admin/emplois/generer" icon="🤖" label="Générer un emploi du temps" />
-            <QuickAction href="/admin/cours" icon="📖" label="Ajouter un cours" />
-            <QuickAction href="/admin/moyennes" icon="📈" label="Consulter les moyennes" />
-            <QuickAction href="/admin/comptabilite" icon="💰" label="Gérer la comptabilité" />
-            <QuickAction href="/admin/seances" icon="🕒" label="Valider les séances profs" />
-            <QuickAction href="/admin/archives" icon="📦" label="Archives" />
+            <QuickAction href="/admin/emplois/generer" icon="🤖" label={t('generateSchedule')} />
+            <QuickAction href="/admin/cours" icon="📖" label={t('addCourse')} />
+            <QuickAction href="/admin/moyennes" icon="📈" label={t('viewAverages')} />
+            <QuickAction href="/admin/comptabilite" icon="💰" label={t('manageAccounting')} />
+            <QuickAction href="/admin/seances" icon="🕒" label={t('validateSessions')} />
+            <QuickAction href="/admin/archives" icon="📦" label={t('archives')} />
           </div>
         </div>
       </div>
     </div>
   );
 }
-
-// ==========================================
-// COMPOSANTS RÉUTILISABLES
-// ==========================================
 
 function StatCard({ title, value, icon, color, href, subtitle }: any) {
   const colorStyles: Record<string, string> = {

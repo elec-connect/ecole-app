@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useEffect, useMemo } from 'react';
+import { useTranslations } from 'next-intl';
 
 type Classe = { id: string; nom: string; niveau: string; anneeScolaire: string };
 type Matiere = { id: string; nom: string; coefficient: number };
@@ -34,6 +35,7 @@ const EMPTY = {
 };
 
 export default function CoursAdminPage() {
+  const t = useTranslations('Cours');
   const [cours, setCours] = useState<Cours[]>([]);
   const [classes, setClasses] = useState<Classe[]>([]);
   const [matieres, setMatieres] = useState<Matiere[]>([]);
@@ -44,8 +46,6 @@ export default function CoursAdminPage() {
   const [loading, setLoading] = useState(false);
   const [message, setMessage] = useState('');
   const [filtreClasse, setFiltreClasse] = useState<string>('TOUTES');
-  
-  // ⭐ NOUVEAU : filtre par année scolaire
   const [filtreAnnee, setFiltreAnnee] = useState<string>('TOUTES');
   const [anneesDisponibles, setAnneesDisponibles] = useState<string[]>([]);
 
@@ -67,11 +67,9 @@ export default function CoursAdminPage() {
     setProfs(await rp.json());
     setSalles(await rs.json());
 
-    // ⭐ Extraire les années scolaires uniques depuis les classes
     const annees = Array.from(new Set(classesData.map((c: Classe) => c.anneeScolaire))).sort().reverse();
     setAnneesDisponibles(annees as string[]);
     
-    // Sélectionner l'année la plus récente par défaut
     if (annees.length > 0 && filtreAnnee === 'TOUTES') {
       setFiltreAnnee(annees[0] as string);
     }
@@ -81,22 +79,18 @@ export default function CoursAdminPage() {
     charger();
   }, []);
 
-  // ⭐ Filtrer les classes selon l'année sélectionnée (pour le menu déroulant de création)
   const classesFiltrees = useMemo(() => {
     if (filtreAnnee === 'TOUTES') return classes;
     return classes.filter(c => c.anneeScolaire === filtreAnnee);
   }, [classes, filtreAnnee]);
 
-  // ⭐ Grouper les cours en appliquant les filtres d'année et de classe
   const coursGroupes = useMemo(() => {
     let filtered = cours;
 
-    // Filtre par année scolaire
     if (filtreAnnee !== 'TOUTES') {
       filtered = filtered.filter((c) => c.classe.anneeScolaire === filtreAnnee);
     }
 
-    // Filtre par classe
     if (filtreClasse !== 'TOUTES') {
       filtered = filtered.filter((c) => c.classe.id === filtreClasse);
     }
@@ -139,11 +133,11 @@ export default function CoursAdminPage() {
 
     if (!res.ok) {
       const err = await res.json();
-      setMessage('❌ ' + (err.erreur ?? 'Erreur'));
+      setMessage('❌ ' + (err.erreur ?? t('error')));
       return;
     }
 
-    setMessage(edition ? '✅ Cours modifié' : '✅ Cours créé');
+    setMessage(edition ? `✅ ${t('courseModified')}` : `✅ ${t('courseCreated')}`);
     setForm(EMPTY);
     setEdition(false);
     charger();
@@ -171,10 +165,10 @@ export default function CoursAdminPage() {
   }
 
   async function supprimer(c: Cours) {
-    if (!confirm('Supprimer ce cours ? Toutes les présences/notes/devoirs associés seront perdus.')) return;
+    if (!confirm(t('confirmDelete'))) return;
     const res = await fetch('/api/cours/' + c.id, { method: 'DELETE' });
     if (!res.ok) {
-      alert('Erreur');
+      alert(t('error'));
       return;
     }
     charger();
@@ -183,25 +177,24 @@ export default function CoursAdminPage() {
   return (
     <div className="max-w-7xl mx-auto space-y-6">
       <div>
-        <h1 className="text-2xl font-bold text-gray-900">Gestion des cours</h1>
+        <h1 className="text-2xl font-bold text-gray-900">{t('title')}</h1>
         <p className="text-gray-500 mt-1">
-          {coursGroupes.reduce((sum, g) => sum + g.cours.length, 0)} cours affichés · Chaque cours relie une matière, une classe, un professeur et une salle
+          {coursGroupes.reduce((sum, g) => sum + g.cours.length, 0)} {t('coursesDisplayed')} · {t('subtitle')}
         </p>
       </div>
 
-      {/* ⭐ NOUVEAU : Barre de filtres (Année + Classe) */}
       <div className="bg-white rounded-xl shadow-sm border border-gray-100 p-4 flex flex-wrap items-end gap-4">
         <div>
-          <label className="block text-xs font-semibold text-gray-500 uppercase mb-1">Année scolaire</label>
+          <label className="block text-xs font-semibold text-gray-500 uppercase mb-1">{t('schoolYear')}</label>
           <select
             value={filtreAnnee}
             onChange={(e) => {
               setFiltreAnnee(e.target.value);
-              setFiltreClasse('TOUTES'); // Reset le filtre classe quand on change d'année
+              setFiltreClasse('TOUTES');
             }}
             className="border border-gray-300 rounded-lg px-3 py-2 text-sm font-medium bg-gray-50 focus:bg-white transition"
           >
-            <option value="TOUTES">Toutes les années</option>
+            <option value="TOUTES">{t('allYears')}</option>
             {anneesDisponibles.map((annee) => (
               <option key={annee} value={annee}>{annee}</option>
             ))}
@@ -209,13 +202,13 @@ export default function CoursAdminPage() {
         </div>
 
         <div>
-          <label className="block text-xs font-semibold text-gray-500 uppercase mb-1">Classe</label>
+          <label className="block text-xs font-semibold text-gray-500 uppercase mb-1">{t('class')}</label>
           <select
             value={filtreClasse}
             onChange={(e) => setFiltreClasse(e.target.value)}
             className="border border-gray-300 rounded-lg px-3 py-2 text-sm min-w-[200px]"
           >
-            <option value="TOUTES">Toutes les classes</option>
+            <option value="TOUTES">{t('allClasses')}</option>
             {classesFiltrees.map((c) => (
               <option key={c.id} value={c.id}>{c.nom} ({c.niveau})</option>
             ))}
@@ -223,30 +216,29 @@ export default function CoursAdminPage() {
         </div>
         
         <div className="ml-auto text-sm text-gray-500 italic">
-          {filtreAnnee !== 'TOUTES' && `Affichage de l'année ${filtreAnnee}`}
+          {filtreAnnee !== 'TOUTES' && `${t('displayingYear')} ${filtreAnnee}`}
         </div>
       </div>
 
-      {/* Formulaire */}
       <div className={'bg-white rounded-xl shadow-sm border-2 p-6 ' + (edition ? 'border-blue-400' : 'border-gray-100')}>
         <h2 className="font-semibold mb-4 flex items-center justify-between">
-          <span>{edition ? '✏️ Modifier le cours' : '➕ Nouveau cours'}</span>
+          <span>{edition ? `✏️ ${t('editCourse')}` : `➕ ${t('newCourse')}`}</span>
           {filtreAnnee !== 'TOUTES' && (
             <span className="text-xs bg-blue-50 text-blue-700 px-2 py-1 rounded">
-              Année active : {filtreAnnee}
+              {t('activeYear')} : {filtreAnnee}
             </span>
           )}
         </h2>
         <form onSubmit={enregistrer} className="grid grid-cols-1 md:grid-cols-3 gap-3">
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">Classe</label>
+            <label className="block text-sm font-medium text-gray-700 mb-1">{t('class')}</label>
             <select
               value={form.classeId}
               onChange={(e) => setForm({ ...form, classeId: e.target.value })}
               required
               className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm"
             >
-              <option value="">— Sélectionner —</option>
+              <option value="">— {t('select')} —</option>
               {classesFiltrees.map((c) => (
                 <option key={c.id} value={c.id}>
                   {c.nom} ({c.niveau}) {c.anneeScolaire && `- ${c.anneeScolaire}`}
@@ -256,14 +248,14 @@ export default function CoursAdminPage() {
           </div>
 
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">Matière</label>
+            <label className="block text-sm font-medium text-gray-700 mb-1">{t('subject')}</label>
             <select
               value={form.matiereId}
               onChange={(e) => setForm({ ...form, matiereId: e.target.value })}
               required
               className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm"
             >
-              <option value="">— Sélectionner —</option>
+              <option value="">— {t('select')} —</option>
               {matieres.map((m) => (
                 <option key={m.id} value={m.id}>{m.nom} (coef {m.coefficient})</option>
               ))}
@@ -271,14 +263,14 @@ export default function CoursAdminPage() {
           </div>
 
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">Professeur</label>
+            <label className="block text-sm font-medium text-gray-700 mb-1">{t('teacher')}</label>
             <select
               value={form.professeurId}
               onChange={(e) => setForm({ ...form, professeurId: e.target.value })}
               required
               className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm"
             >
-              <option value="">— Sélectionner —</option>
+              <option value="">— {t('select')} —</option>
               {profs.map((p) => (
                 <option key={p.id} value={p.id}>{p.prenom} {p.nom}</option>
               ))}
@@ -286,13 +278,13 @@ export default function CoursAdminPage() {
           </div>
 
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">Salle</label>
+            <label className="block text-sm font-medium text-gray-700 mb-1">{t('room')}</label>
             <select
               value={form.salleId}
               onChange={(e) => setForm({ ...form, salleId: e.target.value })}
               className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm"
             >
-              <option value="">— Aucune —</option>
+              <option value="">— {t('none')} —</option>
               {salles.map((s) => (
                 <option key={s.id} value={s.id}>
                   {s.nom}{s.type ? ' (' + s.type + ')' : ''}
@@ -302,7 +294,7 @@ export default function CoursAdminPage() {
           </div>
 
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">Jour</label>
+            <label className="block text-sm font-medium text-gray-700 mb-1">{t('day')}</label>
             <select
               value={form.jourSemaine}
               onChange={(e) => setForm({ ...form, jourSemaine: e.target.value })}
@@ -315,7 +307,7 @@ export default function CoursAdminPage() {
           </div>
 
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">Heure début</label>
+            <label className="block text-sm font-medium text-gray-700 mb-1">{t('startTime')}</label>
             <input
               type="time"
               value={form.heureDebut}
@@ -326,7 +318,7 @@ export default function CoursAdminPage() {
           </div>
 
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">Heure fin</label>
+            <label className="block text-sm font-medium text-gray-700 mb-1">{t('endTime')}</label>
             <input
               type="time"
               value={form.heureFin}
@@ -342,7 +334,7 @@ export default function CoursAdminPage() {
               disabled={loading}
               className="bg-blue-600 text-white px-4 py-2 rounded-lg hover:bg-blue-700 disabled:opacity-50"
             >
-              {loading ? 'Enregistrement...' : edition ? 'Enregistrer les modifications' : 'Créer le cours'}
+              {loading ? t('saving') : edition ? t('saveChanges') : t('createCourse')}
             </button>
             {edition && (
               <button
@@ -350,7 +342,7 @@ export default function CoursAdminPage() {
                 onClick={annuler}
                 className="bg-gray-200 text-gray-900 px-4 py-2 rounded-lg hover:bg-gray-300"
               >
-                Annuler
+                {t('cancel')}
               </button>
             )}
             {message && <span className="text-sm">{message}</span>}
@@ -358,10 +350,9 @@ export default function CoursAdminPage() {
         </form>
       </div>
 
-      {/* Liste groupée */}
       {coursGroupes.length === 0 ? (
         <div className="bg-white rounded-xl shadow-sm border border-gray-100 p-6">
-          <p className="text-gray-500 text-sm">Aucun cours enregistré pour ces filtres.</p>
+          <p className="text-gray-500 text-sm">{t('noCourses')}</p>
         </div>
       ) : (
         coursGroupes.map((groupe) => (
@@ -370,24 +361,23 @@ export default function CoursAdminPage() {
               <h2 className="text-lg font-semibold text-gray-900 flex items-center gap-2">
                 🏫 {groupe.classe.nom}{' '}
                 <span className="text-sm text-gray-500 font-normal">({groupe.classe.niveau})</span>
-                {/* ⭐ Affichage de l'année scolaire */}
                 <span className="text-xs bg-blue-100 text-blue-700 px-2 py-0.5 rounded-full font-medium">
                   {groupe.classe.anneeScolaire}
                 </span>
               </h2>
-              <p className="text-xs text-gray-500 mt-1">{groupe.cours.length} cours</p>
+              <p className="text-xs text-gray-500 mt-1">{groupe.cours.length} {t('courses')}</p>
             </div>
             <div className="overflow-x-auto">
               <table className="w-full">
                 <thead className="bg-gray-50">
                   <tr>
-                    <th className="text-left px-4 py-2 text-xs font-semibold text-gray-600 uppercase">Jour</th>
-                    <th className="text-left px-4 py-2 text-xs font-semibold text-gray-600 uppercase">Horaire</th>
-                    <th className="text-left px-4 py-2 text-xs font-semibold text-gray-600 uppercase">Matière</th>
-                    <th className="text-left px-4 py-2 text-xs font-semibold text-gray-600 uppercase">Professeur</th>
-                    <th className="text-left px-4 py-2 text-xs font-semibold text-gray-600 uppercase">Salle</th>
-                    <th className="text-center px-4 py-2 text-xs font-semibold text-gray-600 uppercase">Éval.</th>
-                    <th className="text-left px-4 py-2 text-xs font-semibold text-gray-600 uppercase">Actions</th>
+                    <th className="text-left px-4 py-2 text-xs font-semibold text-gray-600 uppercase">{t('dayColumn')}</th>
+                    <th className="text-left px-4 py-2 text-xs font-semibold text-gray-600 uppercase">{t('timeColumn')}</th>
+                    <th className="text-left px-4 py-2 text-xs font-semibold text-gray-600 uppercase">{t('subjectColumn')}</th>
+                    <th className="text-left px-4 py-2 text-xs font-semibold text-gray-600 uppercase">{t('teacherColumn')}</th>
+                    <th className="text-left px-4 py-2 text-xs font-semibold text-gray-600 uppercase">{t('roomColumn')}</th>
+                    <th className="text-center px-4 py-2 text-xs font-semibold text-gray-600 uppercase">{t('evalColumn')}</th>
+                    <th className="text-left px-4 py-2 text-xs font-semibold text-gray-600 uppercase">{t('actionsColumn')}</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-gray-100">
@@ -412,7 +402,7 @@ export default function CoursAdminPage() {
                         )}
                       </td>
                       <td className="px-4 py-2 text-sm text-center text-gray-500">
-                        {c._count.evaluations} éval / {c._count.presences} prés.
+                        {c._count.evaluations} {t('evalShort')} / {c._count.presences} {t('presShort')}
                       </td>
                       <td className="px-4 py-2 text-sm">
                         <div className="flex gap-2">
@@ -420,13 +410,13 @@ export default function CoursAdminPage() {
                             onClick={() => editer(c)}
                             className="px-2 py-1 text-xs bg-blue-600 text-white rounded hover:bg-blue-700"
                           >
-                            ✏️ Éditer
+                            ✏️ {t('edit')}
                           </button>
                           <button
                             onClick={() => supprimer(c)}
                             className="px-2 py-1 text-xs bg-red-600 text-white rounded hover:bg-red-700"
                           >
-                            Suppr.
+                            {t('delete')}
                           </button>
                         </div>
                       </td>
