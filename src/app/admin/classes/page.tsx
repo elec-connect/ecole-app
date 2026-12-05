@@ -42,6 +42,7 @@ export default function ClassesPage() {
 
   useEffect(() => {
     fetchData();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   async function fetchData() {
@@ -208,7 +209,7 @@ export default function ClassesPage() {
 
         <div className="ml-auto flex items-center gap-4 text-sm">
           <span className="text-gray-500">
-            {nbNonVides} {t('withStudents')} · {nbVides} {t('empty')}
+            {t('withStudents', { count: nbNonVides })} · {t('empty', { count: nbVides })}
           </span>
 
           <label className="flex items-center gap-2 cursor-pointer">
@@ -227,7 +228,6 @@ export default function ClassesPage() {
       <div className="bg-white p-6 rounded-xl shadow-sm border border-gray-100">
         <h2 className="font-semibold text-lg mb-4">➕ {t('newClass')}</h2>
         <form onSubmit={creerClasse} className="grid grid-cols-1 md:grid-cols-4 gap-4 items-end">
-
           <div>
             <label className="block text-sm font-medium text-gray-700 mb-1">{t('level')}</label>
             <select

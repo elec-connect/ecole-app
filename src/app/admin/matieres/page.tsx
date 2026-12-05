@@ -71,7 +71,7 @@ export default function MatieresPage() {
     <div className="max-w-4xl mx-auto space-y-6">
       <div>
         <h1 className="text-2xl font-bold text-gray-900">{t('title')}</h1>
-        <p className="text-gray-500 mt-1">{matieres.length} {t('subjectsCount')} · {t('subtitle')}</p>
+        <p className="text-gray-500 mt-1">{matieres.length} {t('subjectsCount', { count: matieres.length })} · {t('subtitle')}</p>
       </div>
 
       <div className={'bg-white rounded-xl shadow-sm border-2 p-6 ' + (edition ? 'border-blue-400' : 'border-gray-100')}>

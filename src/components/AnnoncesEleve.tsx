@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useEffect } from 'react';
+import { useTranslations, useFormatter } from 'next-intl';
 
 const TYPE_COLORS: Record<string, string> = {
   INFO: 'bg-blue-50 border-blue-200 text-blue-900',
@@ -19,6 +20,9 @@ const TYPE_ICONS: Record<string, string> = {
 };
 
 export function AnnoncesEleve({ classeId }: { classeId: string }) {
+  const t = useTranslations('AnnoncesEleve');
+  const format = useFormatter();
+
   const [annonces, setAnnonces] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
 
@@ -26,7 +30,6 @@ export function AnnoncesEleve({ classeId }: { classeId: string }) {
     fetch('/api/annonces')
       .then((r) => r.json())
       .then((data) => {
-        // Filtrer les annonces non expirées
         const maintenant = new Date();
         const actives = (data as any[]).filter(
           (a) => !a.expireLe || new Date(a.expireLe) > maintenant
@@ -36,9 +39,9 @@ export function AnnoncesEleve({ classeId }: { classeId: string }) {
       .finally(() => setLoading(false));
   }, []);
 
-  if (loading) return <p className="text-sm text-gray-500">Chargement...</p>;
+  if (loading) return <p className="text-sm text-gray-500">{t('loading')}</p>;
   if (annonces.length === 0) {
-    return <p className="text-sm text-gray-500">Aucune annonce pour le moment.</p>;
+    return <p className="text-sm text-gray-500">{t('noAnnouncements')}</p>;
   }
 
   return (
@@ -56,7 +59,8 @@ export function AnnoncesEleve({ classeId }: { classeId: string }) {
                 </div>
                 <p className="text-sm whitespace-pre-wrap">{a.contenu}</p>
                 <p className="text-xs mt-2 opacity-70">
-                  👨‍🏫 {a.professeur.prenom} {a.professeur.nom} · {new Date(a.createdAt).toLocaleDateString('fr-FR')}
+                  👨‍🏫 {a.professeur.prenom} {a.professeur.nom} ·{' '}
+                  {format.dateTime(new Date(a.createdAt), { dateStyle: 'short' })}
                 </p>
               </div>
             </div>

@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useEffect } from 'react';
+import { useTranslations } from 'next-intl';
 
 type Niveau = {
   id: string;
@@ -12,6 +13,8 @@ type Niveau = {
 };
 
 export default function AdminNiveauxPage() {
+  const t = useTranslations('AdminNiveaux');
+
   const [niveaux, setNiveaux] = useState<Niveau[]>([]);
   const [loading, setLoading] = useState(true);
   const [form, setForm] = useState({ nom: '', code: '', ordre: 0 });
@@ -27,6 +30,7 @@ export default function AdminNiveauxPage() {
 
   useEffect(() => {
     charger();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   async function enregistrer(e: React.FormEvent) {
@@ -44,21 +48,21 @@ export default function AdminNiveauxPage() {
 
     const data = await res.json();
     if (res.ok) {
-      setMessage(edition ? '✅ Niveau modifié' : '✅ Niveau créé');
+      setMessage(edition ? '✅ ' + t('successUpdated') : '✅ ' + t('successCreated'));
       setForm({ nom: '', code: '', ordre: 0 });
       setEdition(null);
       charger();
     } else {
-      setMessage('❌ ' + (data.erreur || 'Erreur'));
+      setMessage('❌ ' + (data.erreur || t('errorGeneric')));
     }
   }
 
   async function supprimer(id: string) {
-    if (!confirm('Supprimer ce niveau ?')) return;
+    if (!confirm(t('confirmDelete'))) return;
     const res = await fetch(`/api/niveaux/${id}`, { method: 'DELETE' });
     const data = await res.json();
     if (res.ok) charger();
-    else alert(data.erreur || 'Erreur');
+    else alert(data.erreur || t('errorGeneric'));
   }
 
   function editer(n: Niveau) {
@@ -76,9 +80,9 @@ export default function AdminNiveauxPage() {
   return (
     <div className="max-w-4xl mx-auto space-y-6">
       <div>
-        <h1 className="text-2xl font-bold text-gray-900">🎓 Niveaux scolaires</h1>
+        <h1 className="text-2xl font-bold text-gray-900">🎓 {t('title')}</h1>
         <p className="text-gray-500 mt-1">
-          Gérez les niveaux de votre établissement ({niveaux.length} niveaux)
+          {t('subtitle', { count: niveaux.length })}
         </p>
       </div>
 
@@ -88,34 +92,35 @@ export default function AdminNiveauxPage() {
         </div>
       )}
 
-      {/* Formulaire */}
       <div className="bg-white p-6 rounded-xl shadow-sm border border-gray-100">
-        <h2 className="font-semibold mb-4">{edition ? '✏️ Modifier le niveau' : '➕ Nouveau niveau'}</h2>
+        <h2 className="font-semibold mb-4">
+          {edition ? '✏️ ' + t('editLevel') : '➕ ' + t('newLevel')}
+        </h2>
         <form onSubmit={enregistrer} className="grid grid-cols-1 md:grid-cols-3 gap-3">
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">Nom du niveau</label>
+            <label className="block text-sm font-medium text-gray-700 mb-1">{t('nameLabel')}</label>
             <input
               value={form.nom}
               onChange={(e) => setForm({ ...form, nom: e.target.value })}
-              placeholder="Ex: 1ère année primaire, Terminale..."
+              placeholder={t('namePlaceholder')}
               required
               className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm"
             />
           </div>
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">Code (unique)</label>
+            <label className="block text-sm font-medium text-gray-700 mb-1">{t('codeLabel')}</label>
             <input
               value={form.code}
               onChange={(e) => setForm({ ...form, code: e.target.value.toLowerCase().replace(/\s/g, '_') })}
-              placeholder="Ex: 1ere_primaire, terminale..."
+              placeholder={t('codePlaceholder')}
               required
               disabled={!!edition}
               className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm font-mono disabled:bg-gray-100"
             />
-            {edition && <p className="text-xs text-gray-400 mt-1">Le code ne peut pas être modifié.</p>}
+            {edition && <p className="text-xs text-gray-400 mt-1">{t('codeCannotChange')}</p>}
           </div>
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">Ordre d&apos;affichage</label>
+            <label className="block text-sm font-medium text-gray-700 mb-1">{t('orderLabel')}</label>
             <input
               type="number"
               value={form.ordre}
@@ -125,35 +130,34 @@ export default function AdminNiveauxPage() {
           </div>
           <div className="md:col-span-3 flex gap-3">
             <button type="submit" className="bg-blue-600 text-white px-6 py-2 rounded-lg hover:bg-blue-700 text-sm font-medium">
-              {edition ? 'Enregistrer' : 'Créer le niveau'}
+              {edition ? t('saveButton') : t('createButton')}
             </button>
             {edition && (
               <button type="button" onClick={annuler} className="bg-gray-200 text-gray-900 px-4 py-2 rounded-lg text-sm">
-                Annuler
+                {t('cancel')}
               </button>
             )}
           </div>
         </form>
       </div>
 
-      {/* Liste */}
       <div className="bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden">
         <table className="w-full text-sm">
           <thead className="bg-gray-50 border-b">
             <tr>
-              <th className="p-3 text-left">Ordre</th>
-              <th className="p-3 text-left">Nom</th>
-              <th className="p-3 text-left">Code</th>
-              <th className="p-3 text-center">Classes</th>
-              <th className="p-3 text-center">Actif</th>
-              <th className="p-3 text-right">Actions</th>
+              <th className="p-3 text-left">{t('colOrder')}</th>
+              <th className="p-3 text-left">{t('colName')}</th>
+              <th className="p-3 text-left">{t('colCode')}</th>
+              <th className="p-3 text-center">{t('colClasses')}</th>
+              <th className="p-3 text-center">{t('colActive')}</th>
+              <th className="p-3 text-right">{t('colActions')}</th>
             </tr>
           </thead>
           <tbody>
             {loading ? (
-              <tr><td colSpan={6} className="p-6 text-center text-gray-500">Chargement...</td></tr>
+              <tr><td colSpan={6} className="p-6 text-center text-gray-500">{t('loading')}</td></tr>
             ) : niveaux.length === 0 ? (
-              <tr><td colSpan={6} className="p-6 text-center text-gray-500">Aucun niveau. Créez-en un.</td></tr>
+              <tr><td colSpan={6} className="p-6 text-center text-gray-500">{t('noLevels')}</td></tr>
             ) : (
               niveaux.map((n) => (
                 <tr key={n.id} className="border-b last:border-0 hover:bg-gray-50">
@@ -167,16 +171,16 @@ export default function AdminNiveauxPage() {
                   </td>
                   <td className="p-3 text-center">
                     <span className={`px-2 py-0.5 rounded text-xs ${n.actif ? 'bg-green-100 text-green-700' : 'bg-gray-100 text-gray-500'}`}>
-                      {n.actif ? 'Oui' : 'Non'}
+                      {n.actif ? t('yes') : t('no')}
                     </span>
                   </td>
                   <td className="p-3 text-right">
                     <div className="flex gap-2 justify-end">
                       <button onClick={() => editer(n)} className="text-blue-600 hover:bg-blue-50 px-2 py-1 rounded text-xs">
-                        Éditer
+                        {t('edit')}
                       </button>
                       <button onClick={() => supprimer(n.id)} className="text-red-600 hover:bg-red-50 px-2 py-1 rounded text-xs">
-                        Suppr.
+                        {t('deleteShort')}
                       </button>
                     </div>
                   </td>

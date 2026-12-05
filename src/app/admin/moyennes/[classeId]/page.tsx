@@ -1,6 +1,7 @@
 import { getPrismaDynamic } from '@/lib/prisma-dynamic';
 import { notFound } from 'next/navigation';
 import Link from 'next/link';
+import { getTranslations } from 'next-intl/server';
 import { MoyennesTable } from '@/components/admin/MoyennesTable';
 
 export default async function MoyennesClassePage({
@@ -8,6 +9,7 @@ export default async function MoyennesClassePage({
 }: {
   params: Promise<{ classeId: string }>;
 }) {
+  const t = await getTranslations('AdminMoyennesClasse');
   const { classeId } = await params;
   const db = await getPrismaDynamic();
 
@@ -34,14 +36,11 @@ export default async function MoyennesClassePage({
       nom: true,
       prenom: true,
       email: true,
-      notes: {
-        include: { matiere: true, evaluation: true },
-      },
+      notes: { include: { matiere: true, evaluation: true } },
     },
     orderBy: [{ nom: 'asc' }, { prenom: 'asc' }],
   });
 
-  // Calculer les moyennes par matière + générale
   const etudiantsAvecMoyennes = etudiants.map((et) => {
     const notesParMatiere = new Map<string, { valeur: number; coef: number }[]>();
 
@@ -95,18 +94,16 @@ export default async function MoyennesClassePage({
           href="/admin/moyennes"
           className="text-sm text-blue-600 hover:text-blue-800 hover:bg-blue-50 px-3 py-1.5 rounded-lg transition"
         >
-          ← Toutes les classes
+          ← {t('backToAllClasses')}
         </Link>
       </div>
 
       <div>
-        <h1 className="text-2xl font-bold text-gray-900">
-          Moyennes — {classe.nom}
-        </h1>
+        <h1 className="text-2xl font-bold text-gray-900">{t('title', { classe: classe.nom })}</h1>
         <p className="text-gray-500 mt-1">
-          {etudiants.length} élève(s) · {matieres.length} matière(s)
+          {t('info', { students: etudiants.length, subjects: matieres.length })}
           {classe.professeurPrincipal && (
-            <> · Prof. principal : {classe.professeurPrincipal.prenom} {classe.professeurPrincipal.nom}</>
+            <> · {t('mainTeacher')} : {classe.professeurPrincipal.prenom} {classe.professeurPrincipal.nom}</>
           )}
         </p>
       </div>
@@ -114,21 +111,19 @@ export default async function MoyennesClassePage({
       <MoyennesTable
         matieres={JSON.parse(JSON.stringify(matieres))}
         etudiants={JSON.parse(JSON.stringify(etudiantsAvecMoyennes))}
-        classeId={classeId} // ⭐ NOUVEAU
+        classeId={classeId}
       />
 
       <div className="bg-white rounded-xl shadow-sm border border-gray-100 p-6">
-        <h2 className="font-semibold text-gray-900 mb-3">📊 Légende</h2>
+        <h2 className="font-semibold text-gray-900 mb-3">📊 {t('legendTitle')}</h2>
         <div className="flex flex-wrap gap-4 text-sm">
-          <span className="text-green-700 font-bold">≥ 16 : Très bien</span>
-          <span className="text-green-600 font-semibold">≥ 14 : Bien</span>
-          <span className="text-blue-600 font-semibold">≥ 12 : Assez bien</span>
-          <span className="text-orange-600 font-semibold">≥ 10 : Passable</span>
-          <span className="text-red-600 font-semibold">&lt; 10 : Insuffisant</span>
+          <span className="text-green-700 font-bold">{t('legendExcellent')}</span>
+          <span className="text-green-600 font-semibold">{t('legendGood')}</span>
+          <span className="text-blue-600 font-semibold">{t('legendFair')}</span>
+          <span className="text-orange-600 font-semibold">{t('legendPass')}</span>
+          <span className="text-red-600 font-semibold">{t('legendFail')}</span>
         </div>
-        <p className="text-xs text-gray-500 mt-3">
-          💡 Moyenne générale pondérée par les coefficients des matières (définis dans <strong>Matières</strong>).
-        </p>
+        <p className="text-xs text-gray-500 mt-3">{t('legendHint')}</p>
       </div>
     </div>
   );

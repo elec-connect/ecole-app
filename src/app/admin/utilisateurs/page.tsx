@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useEffect, useMemo } from 'react';
+import { useTranslations } from 'next-intl';
 
 type Role = 'SUPER_ADMIN' | 'ADMIN' | 'PROFESSEUR' | 'ETUDIANT' | 'PARENT';
 type Matiere = { id: string; nom: string; coefficient: number };
@@ -27,14 +28,6 @@ type User = {
   inscriptions?: { id: string; classe: Classe }[];
 };
 
-const ROLE_LABEL: Record<Role, string> = {
-  SUPER_ADMIN: 'Super Admin',
-  ADMIN: 'Administrateur',
-  PROFESSEUR: 'Professeur',
-  ETUDIANT: 'Élève',
-  PARENT: 'Parent',
-};
-
 const ROLE_COLOR: Record<Role, string> = {
   SUPER_ADMIN: 'bg-yellow-100 text-yellow-800',
   ADMIN: 'bg-red-100 text-red-700',
@@ -43,8 +36,6 @@ const ROLE_COLOR: Record<Role, string> = {
   PARENT: 'bg-purple-100 text-purple-700',
 };
 
-// ⚠️ Fallback : utilisé UNIQUEMENT si l'API /api/niveaux échoue
-// (évite que l'UI soit inutilisable en cas de problème réseau)
 const NIVEAUX_FALLBACK = [
   { code: '1ere_primaire', nom: '1ère primaire', ordre: 1 },
   { code: '2eme_primaire', nom: '2ème primaire', ordre: 2 },
@@ -78,6 +69,8 @@ const EMPTY_FORM = {
 };
 
 export default function UtilisateursPage() {
+  const t = useTranslations('AdminUtilisateurs');
+
   const [users, setUsers] = useState<User[]>([]);
   const [matieres, setMatieres] = useState<Matiere[]>([]);
   const [classes, setClasses] = useState<Classe[]>([]);
@@ -116,11 +109,8 @@ export default function UtilisateursPage() {
       setClasses(Array.isArray(dataClasses) ? dataClasses : []);
       setEleves(Array.isArray(dataEleves) ? dataEleves : []);
 
-      // ⭐ Si l'API échoue ou renvoie vide, on utilise le fallback
       if (Array.isArray(dataNiveaux) && dataNiveaux.length > 0) {
-        setNiveaux(
-          [...dataNiveaux].sort((a, b) => (a.ordre ?? 0) - (b.ordre ?? 0))
-        );
+        setNiveaux([...dataNiveaux].sort((a, b) => (a.ordre ?? 0) - (b.ordre ?? 0)));
       } else {
         console.warn('[utilisateurs] API /api/niveaux vide, fallback utilisé');
         setNiveaux(
@@ -135,7 +125,6 @@ export default function UtilisateursPage() {
       }
     } catch (e) {
       console.error('Erreur chargement:', e);
-      // ⭐ Même en cas d'erreur réseau, on garde les niveaux fallback
       setNiveaux(
         NIVEAUX_FALLBACK.map((n) => ({
           id: `fallback-${n.code}`,
@@ -156,6 +145,7 @@ export default function UtilisateursPage() {
       .then((d) => setRoleConnecte(d.role))
       .catch(() => setRoleConnecte(null));
     charger();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   useEffect(() => {
@@ -187,19 +177,16 @@ export default function UtilisateursPage() {
     }
   }, [form.role, form.email, eleves]);
 
-  // ⭐ Si un ADMIN est connecté, on retire les filtres SUPER_ADMIN et ADMIN
   useEffect(() => {
     if (roleConnecte === 'ADMIN' && (filtreRole === 'SUPER_ADMIN' || filtreRole === 'ADMIN')) {
       setFiltreRole('TOUS');
     }
   }, [roleConnecte, filtreRole]);
 
-  // ⭐ Toutes les classes possibles (niveau × section), à partir des niveaux dynamiques
   const toutesLesClassesPossibles = useMemo(() => {
     return niveaux.flatMap((niveau) =>
       TOUTES_LES_SECTIONS.map((section) => {
         const nomClasse = `${niveau.nom} ${section}`;
-        // On cherche une classe existante par son code de niveau (legacy) OU son niveauId
         const classeExistante = classes.find(
           (c) =>
             (c.niveau === niveau.code || c.niveauId === niveau.id) &&
@@ -217,7 +204,6 @@ export default function UtilisateursPage() {
     );
   }, [classes, niveaux]);
 
-  // ⭐ Classes filtrées pour le formulaire
   const classesFiltrees = useMemo(() => {
     if (!form.niveauSelectionne) return toutesLesClassesPossibles;
     return toutesLesClassesPossibles.filter((c) => c.niveau === form.niveauSelectionne);
@@ -258,7 +244,7 @@ export default function UtilisateursPage() {
 
     if (form.motDePasse !== form.confirmMotDePasse) {
       setLoading(false);
-      setMessage('❌ Les mots de passe ne correspondent pas.');
+      setMessage('❌ ' + t('passwordsMismatch'));
       return;
     }
 
@@ -287,7 +273,7 @@ export default function UtilisateursPage() {
     if (!res.ok) {
       const err = await res.json();
       setLoading(false);
-      setMessage('❌ ' + (err.erreur ?? 'Erreur'));
+      setMessage('❌ ' + (err.erreur ?? t('errorGeneric')));
       return;
     }
 
@@ -295,10 +281,10 @@ export default function UtilisateursPage() {
 
     if (userCree.motDePasseGenere) {
       alert(
-        '✅ Utilisateur créé !\n\n' +
-          'Email : ' + form.email + '\n' +
-          'Mot de passe : ' + userCree.motDePasseGenere + '\n\n' +
-          'Communiquez ce mot de passe à l\'utilisateur.'
+        '✅ ' + t('userCreatedTitle') + '\n\n' +
+          t('emailLabel') + ' : ' + form.email + '\n' +
+          t('passwordLabel') + ' : ' + userCree.motDePasseGenere + '\n\n' +
+          t('sharePassword')
       );
     }
 
@@ -329,7 +315,7 @@ export default function UtilisateursPage() {
     }
 
     setLoading(false);
-    setMessage(edition ? '✅ Utilisateur modifié' : '✅ Utilisateur créé');
+    setMessage(edition ? '✅ ' + t('userUpdated') : '✅ ' + t('userCreated'));
     setForm(EMPTY_FORM);
     setEnfantsSelectionnes([]);
     setRelations({});
@@ -350,7 +336,6 @@ export default function UtilisateursPage() {
       matiereIds: u.matieres?.map((m) => m.id) ?? [],
       emailParent: u.emailParent ?? '',
       classeId: inscriptionActuelle?.classe?.id ?? '',
-      // On utilise le code de niveau (legacy) pour retrouver la sélection
       niveauSelectionne: inscriptionActuelle?.classe?.niveau ?? '',
     });
     setEnfantsSelectionnes([]);
@@ -373,7 +358,7 @@ export default function UtilisateursPage() {
   }
 
   async function supprimer(u: User) {
-    if (!confirm('Supprimer ' + u.prenom + ' ' + u.nom + ' ?')) return;
+    if (!confirm(t('confirmDelete', { name: u.prenom + ' ' + u.nom }))) return;
     const res = await fetch('/api/utilisateurs/' + u.id, { method: 'DELETE' });
     const data = await res.json();
     if (data.message) alert(data.message);
@@ -392,11 +377,11 @@ export default function UtilisateursPage() {
   return (
     <div className="max-w-6xl mx-auto space-y-6">
       <div>
-        <h1 className="text-2xl font-bold text-gray-900">Utilisateurs</h1>
-        <p className="text-gray-500 mt-1">{users.length} compte(s)</p>
+        <h1 className="text-2xl font-bold text-gray-900">{t('title')}</h1>
+        <p className="text-gray-500 mt-1">{t('countUsers', { count: users.length })}</p>
         {roleConnecte && (
           <p className="text-xs text-gray-400 mt-1">
-            Connecté en tant que : {ROLE_LABEL[roleConnecte]}
+            {t('connectedAs')} : {t(`role_${roleConnecte}`)}
           </p>
         )}
       </div>
@@ -410,52 +395,64 @@ export default function UtilisateursPage() {
         >
           <h2 className="font-semibold mb-4">
             {edition
-              ? '✏️ Modifier ' + form.prenom + ' ' + form.nom
-              : '➕ Nouvel utilisateur'}
+              ? '✏️ ' + t('editUser') + ' ' + form.prenom + ' ' + form.nom
+              : '➕ ' + t('newUser')}
           </h2>
 
           <form onSubmit={enregistrer} className="space-y-4">
             <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">Prénom</label>
+                <label className="block text-sm font-medium text-gray-700 mb-1">{t('firstName')}</label>
                 <input value={form.prenom} onChange={(e) => setForm({ ...form, prenom: e.target.value })} required className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm" />
               </div>
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">Nom</label>
+                <label className="block text-sm font-medium text-gray-700 mb-1">{t('lastName')}</label>
                 <input value={form.nom} onChange={(e) => setForm({ ...form, nom: e.target.value })} required className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm" />
               </div>
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">Email</label>
+                <label className="block text-sm font-medium text-gray-700 mb-1">{t('email')}</label>
                 <input type="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} required className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm" />
               </div>
 
               <div className="space-y-3">
                 <div>
                   <label className="block text-sm font-medium text-gray-700 mb-1">
-                    {edition ? 'Nouveau mot de passe (laisser vide pour ne pas changer)' : form.role === 'ETUDIANT' || form.role === 'PARENT' ? 'Mot de passe (laisser vide = prenom-nom)' : 'Mot de passe'}
+                    {edition
+                      ? t('passwordEdit')
+                      : form.role === 'ETUDIANT' || form.role === 'PARENT'
+                      ? t('passwordAuto')
+                      : t('password')}
                   </label>
                   <input
                     type="password"
                     value={form.motDePasse}
                     onChange={(e) => setForm({ ...form, motDePasse: e.target.value })}
-                    placeholder={!edition && (form.role === 'ETUDIANT' || form.role === 'PARENT') ? 'Auto : prenom-nom (ex: ahmed-benali)' : edition ? 'Inchangé si vide' : '6 caractères minimum'}
+                    placeholder={
+                      !edition && (form.role === 'ETUDIANT' || form.role === 'PARENT')
+                        ? t('passwordAutoPlaceholder')
+                        : edition
+                        ? t('passwordUnchangedPlaceholder')
+                        : t('passwordNewPlaceholder')
+                    }
                     required={!edition && form.role !== 'ETUDIANT' && form.role !== 'PARENT'}
                     className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm"
                   />
                   {!edition && (form.role === 'ETUDIANT' || form.role === 'PARENT') && (
-                    <p className="text-xs text-gray-500 mt-1">💡 Laissez vide pour générer automatiquement <code>prenom-nom</code></p>
+                    <p className="text-xs text-gray-500 mt-1">
+                      💡 {t('passwordAutoHint')} <code>prenom-nom</code>
+                    </p>
                   )}
                 </div>
 
                 <div>
                   <label className="block text-sm font-medium text-gray-700 mb-1">
-                    Confirmer le mot de passe
+                    {t('confirmPassword')}
                   </label>
                   <input
                     type="password"
                     value={form.confirmMotDePasse}
                     onChange={(e) => setForm({ ...form, confirmMotDePasse: e.target.value })}
-                    placeholder="Retapez le mot de passe"
+                    placeholder={t('confirmPasswordPlaceholder')}
                     className={
                       'w-full border rounded-lg px-3 py-2 text-sm ' +
                       (form.confirmMotDePasse && form.motDePasse !== form.confirmMotDePasse
@@ -464,16 +461,16 @@ export default function UtilisateursPage() {
                     }
                   />
                   {form.confirmMotDePasse && form.motDePasse !== form.confirmMotDePasse && (
-                    <p className="text-xs text-red-600 mt-1">⚠️ Les mots de passe ne correspondent pas.</p>
+                    <p className="text-xs text-red-600 mt-1">⚠️ {t('passwordsMismatch')}</p>
                   )}
                   {form.confirmMotDePasse && form.motDePasse === form.confirmMotDePasse && form.motDePasse.length >= 6 && (
-                    <p className="text-xs text-green-600 mt-1">✅ Les mots de passe correspondent.</p>
+                    <p className="text-xs text-green-600 mt-1">✅ {t('passwordsMatch')}</p>
                   )}
                 </div>
               </div>
 
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">Rôle</label>
+                <label className="block text-sm font-medium text-gray-700 mb-1">{t('role')}</label>
                 <select
                   value={form.role}
                   onChange={(e) =>
@@ -481,57 +478,52 @@ export default function UtilisateursPage() {
                   }
                   className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm"
                 >
-                  <option value="ETUDIANT">Élève</option>
-                  <option value="PARENT">Parent</option>
+                  <option value="ETUDIANT">{t('role_ETUDIANT')}</option>
+                  <option value="PARENT">{t('role_PARENT')}</option>
                   {isSuperAdmin && (
                     <>
-                      <option value="PROFESSEUR">Professeur</option>
-                      <option value="ADMIN">Administrateur</option>
-                      <option value="SUPER_ADMIN">Super Administrateur</option>
+                      <option value="PROFESSEUR">{t('role_PROFESSEUR')}</option>
+                      <option value="ADMIN">{t('role_ADMIN')}</option>
+                      <option value="SUPER_ADMIN">{t('role_SUPER_ADMIN')}</option>
                     </>
                   )}
                 </select>
                 {isAdmin && (
-                  <p className="text-xs text-gray-500 mt-1">
-                    💡 En tant qu'administrateur, vous pouvez créer uniquement des élèves et des parents.
-                  </p>
+                  <p className="text-xs text-gray-500 mt-1">💡 {t('adminHint')}</p>
                 )}
               </div>
             </div>
 
-            {/* ⭐ Classe de l'élève : Niveau + Classe (dynamique) */}
             {form.role === 'ETUDIANT' && (
               <div className="bg-blue-50 rounded-xl p-4 border border-blue-200 space-y-3">
-                <h3 className="text-sm font-semibold text-blue-900">🏫 Classe de l&apos;élève</h3>
+                <h3 className="text-sm font-semibold text-blue-900">🏫 {t('studentClass')}</h3>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                   <div>
-                    <label className="block text-xs font-medium text-gray-600 mb-1">Niveau</label>
+                    <label className="block text-xs font-medium text-gray-600 mb-1">{t('level')}</label>
                     <select
                       value={form.niveauSelectionne}
                       onChange={(e) => setForm({ ...form, niveauSelectionne: e.target.value, classeId: '' })}
                       className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm bg-white"
                       disabled={niveaux.length === 0}
                     >
-                      <option value="">— Tous les niveaux —</option>
+                      <option value="">{t('allLevels')}</option>
                       {niveaux.map((n) => (
-                        <option key={n.id} value={n.code}>
-                          {n.nom}
-                        </option>
+                        <option key={n.id} value={n.code}>{n.nom}</option>
                       ))}
                     </select>
                   </div>
                   <div>
-                    <label className="block text-xs font-medium text-gray-600 mb-1">Classe</label>
+                    <label className="block text-xs font-medium text-gray-600 mb-1">{t('class')}</label>
                     <select
                       value={form.classeId}
                       onChange={(e) => setForm({ ...form, classeId: e.target.value })}
                       disabled={!form.niveauSelectionne}
                       className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm bg-white disabled:opacity-50"
                     >
-                      <option value="">— Aucune —</option>
+                      <option value="">{t('noClass')}</option>
                       {classesFiltrees.map((c) => (
                         <option key={c.id} value={c.id}>
-                          {c.nom}{!c.existe ? ' (à créer)' : ''}
+                          {c.nom}{!c.existe ? ' ' + t('toCreate') : ''}
                         </option>
                       ))}
                     </select>
@@ -539,9 +531,9 @@ export default function UtilisateursPage() {
                 </div>
                 {form.niveauSelectionne && classesFiltrees.length === 0 && (
                   <div className="bg-amber-50 border border-amber-200 rounded-lg p-3 text-xs text-amber-800">
-                    ⚠️ Aucune classe n&apos;existe pour ce niveau.
-                    <a href="/admin/classes" className="underline font-medium ml-1">Créez-en une dans /admin/classes</a>
-                    avant d&apos;affecter un élève.
+                    ⚠️ {t('noClassForLevel')}{' '}
+                    <a href="/admin/classes" className="underline font-medium ml-1">{t('createClassLink')}</a>
+                    {' '}{t('beforeAssign')}
                   </div>
                 )}
               </div>
@@ -549,14 +541,16 @@ export default function UtilisateursPage() {
 
             {form.role === 'ETUDIANT' && (
               <div className="bg-green-50 rounded-xl p-4 border border-green-200">
-                <h3 className="text-sm font-semibold text-green-900 mb-2">📧 Contact du parent / tuteur</h3>
+                <h3 className="text-sm font-semibold text-green-900 mb-2">📧 {t('parentContact')}</h3>
                 <input type="email" value={form.emailParent} onChange={(e) => setForm({ ...form, emailParent: e.target.value })} placeholder="parent@example.com" className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm bg-white" />
               </div>
             )}
 
             {form.role === 'PROFESSEUR' && isSuperAdmin && (
               <div className="bg-blue-50 rounded-xl p-4 border border-blue-200">
-                <h3 className="text-sm font-semibold text-blue-900 mb-3">📚 Matières enseignées ({form.matiereIds.length})</h3>
+                <h3 className="text-sm font-semibold text-blue-900 mb-3">
+                  📚 {t('subjectsTaught', { count: form.matiereIds.length })}
+                </h3>
                 <div className="grid grid-cols-2 md:grid-cols-3 gap-2">
                   {matieres.map((m) => {
                     const selected = form.matiereIds.includes(m.id);
@@ -573,7 +567,9 @@ export default function UtilisateursPage() {
 
             {form.role === 'PARENT' && (
               <div className="bg-purple-50 rounded-xl p-4 border border-purple-200">
-                <h3 className="text-sm font-semibold text-purple-900 mb-3">👨‍👩‍👧 Enfants ({enfantsSelectionnes.length})</h3>
+                <h3 className="text-sm font-semibold text-purple-900 mb-3">
+                  👨‍👩‍👧 {t('children', { count: enfantsSelectionnes.length })}
+                </h3>
                 <div className="space-y-2 max-h-96 overflow-y-auto">
                   {elevesAffiches.map((e) => {
                     const selected = enfantsSelectionnes.includes(e.id);
@@ -593,10 +589,12 @@ export default function UtilisateursPage() {
 
             <div className="flex items-center gap-3 pt-4 border-t border-gray-200">
               <button type="submit" disabled={loading} className="bg-blue-600 text-white px-6 py-2.5 rounded-lg hover:bg-blue-700 disabled:opacity-50 font-medium">
-                {loading ? 'Enregistrement...' : edition ? 'Enregistrer' : "Créer l'utilisateur"}
+                {loading ? t('saving') : edition ? t('saveButton') : t('createButton')}
               </button>
               {edition && (
-                <button type="button" onClick={annuler} className="bg-gray-200 text-gray-900 px-4 py-2 rounded-lg hover:bg-gray-300">Annuler</button>
+                <button type="button" onClick={annuler} className="bg-gray-200 text-gray-900 px-4 py-2 rounded-lg hover:bg-gray-300">
+                  {t('cancel')}
+                </button>
               )}
               {message && <span className="text-sm font-medium">{message}</span>}
             </div>
@@ -606,26 +604,25 @@ export default function UtilisateursPage() {
 
       {isAdmin && (
         <div className="bg-blue-50 border border-blue-200 rounded-xl p-4 text-sm text-blue-800">
-          ℹ️ En tant qu'administrateur, vous pouvez <strong>créer et éditer des élèves et des parents</strong>.
-          La suppression, la création de professeurs ou d'autres admins est réservée aux <strong>Super Administrateurs</strong>.
+          ℹ️ {t('adminInfo')}
         </div>
       )}
 
       <div className="flex flex-wrap gap-3 items-end">
         <div>
-          <label className="block text-sm font-medium text-gray-700 mb-1">Filtrer par rôle</label>
+          <label className="block text-sm font-medium text-gray-700 mb-1">{t('filterByRole')}</label>
           <select value={filtreRole} onChange={(e) => setFiltreRole(e.target.value as Role | 'TOUS')} className="border border-gray-300 rounded-lg px-3 py-2 text-sm">
-            <option value="TOUS">Tous les rôles</option>
-            {isSuperAdmin && <option value="SUPER_ADMIN">Super Admin</option>}
-            {isSuperAdmin && <option value="ADMIN">Admins</option>}
-            <option value="PROFESSEUR">Professeurs</option>
-            <option value="ETUDIANT">Élèves</option>
-            <option value="PARENT">Parents</option>
+            <option value="TOUS">{t('allRoles')}</option>
+            {isSuperAdmin && <option value="SUPER_ADMIN">{t('role_SUPER_ADMIN')}</option>}
+            {isSuperAdmin && <option value="ADMIN">{t('role_ADMIN') + 's'}</option>}
+            <option value="PROFESSEUR">{t('role_PROFESSEUR') + 's'}</option>
+            <option value="ETUDIANT">{t('role_ETUDIANT') + 's'}</option>
+            <option value="PARENT">{t('role_PARENT') + 's'}</option>
           </select>
         </div>
         <div className="flex-1 min-w-[200px]">
-          <label className="block text-sm font-medium text-gray-700 mb-1">Recherche</label>
-          <input type="text" placeholder="Nom, prénom ou email..." value={recherche} onChange={(e) => setRecherche(e.target.value)} className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm" />
+          <label className="block text-sm font-medium text-gray-700 mb-1">{t('search')}</label>
+          <input type="text" placeholder={t('searchPlaceholder')} value={recherche} onChange={(e) => setRecherche(e.target.value)} className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm" />
         </div>
       </div>
 
@@ -633,12 +630,12 @@ export default function UtilisateursPage() {
         <table className="w-full bg-white">
           <thead className="bg-gray-50">
             <tr>
-              <th className="text-left px-4 py-3 text-xs font-semibold text-gray-600 uppercase">Nom</th>
-              <th className="text-left px-4 py-3 text-xs font-semibold text-gray-600 uppercase">Email</th>
-              <th className="text-left px-4 py-3 text-xs font-semibold text-gray-600 uppercase">Rôle</th>
-              <th className="text-left px-4 py-3 text-xs font-semibold text-gray-600 uppercase">Classe / Matières</th>
-              <th className="text-left px-4 py-3 text-xs font-semibold text-gray-600 uppercase">Statut</th>
-              <th className="text-left px-4 py-3 text-xs font-semibold text-gray-600 uppercase">Actions</th>
+              <th className="text-left px-4 py-3 text-xs font-semibold text-gray-600 uppercase">{t('colName')}</th>
+              <th className="text-left px-4 py-3 text-xs font-semibold text-gray-600 uppercase">{t('colEmail')}</th>
+              <th className="text-left px-4 py-3 text-xs font-semibold text-gray-600 uppercase">{t('colRole')}</th>
+              <th className="text-left px-4 py-3 text-xs font-semibold text-gray-600 uppercase">{t('colClassSubjects')}</th>
+              <th className="text-left px-4 py-3 text-xs font-semibold text-gray-600 uppercase">{t('colStatus')}</th>
+              <th className="text-left px-4 py-3 text-xs font-semibold text-gray-600 uppercase">{t('colActions')}</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-gray-100">
@@ -650,7 +647,9 @@ export default function UtilisateursPage() {
                   <td className="px-4 py-3 text-sm font-medium">{u.prenom} {u.nom}</td>
                   <td className="px-4 py-3 text-sm text-gray-500">{u.email}</td>
                   <td className="px-4 py-3 text-sm">
-                    <span className={'px-2 py-0.5 rounded-full text-xs font-medium ' + ROLE_COLOR[u.role]}>{ROLE_LABEL[u.role]}</span>
+                    <span className={'px-2 py-0.5 rounded-full text-xs font-medium ' + ROLE_COLOR[u.role]}>
+                      {t(`role_${u.role}`)}
+                    </span>
                   </td>
                   <td className="px-4 py-3 text-sm">
                     {u.role === 'PROFESSEUR' && u.matieres && u.matieres.length > 0 ? (
@@ -662,18 +661,24 @@ export default function UtilisateursPage() {
                     ) : (<span className="text-gray-300">—</span>)}
                   </td>
                   <td className="px-4 py-3 text-sm">
-                    <span className={'px-2 py-0.5 rounded-full text-xs font-medium ' + (u.actif ? 'bg-green-100 text-green-700' : 'bg-gray-100 text-gray-700')}>{u.actif ? 'Actif' : 'Inactif'}</span>
+                    <span className={'px-2 py-0.5 rounded-full text-xs font-medium ' + (u.actif ? 'bg-green-100 text-green-700' : 'bg-gray-100 text-gray-700')}>
+                      {u.actif ? t('active') : t('inactive')}
+                    </span>
                   </td>
                   <td className="px-4 py-3 text-sm">
                     <div className="flex gap-2 flex-wrap">
                       {peutEditer && (
-                        <button onClick={() => editer(u)} className="px-2 py-1 text-xs bg-blue-600 text-white rounded hover:bg-blue-700">Éditer</button>
+                        <button onClick={() => editer(u)} className="px-2 py-1 text-xs bg-blue-600 text-white rounded hover:bg-blue-700">
+                          {t('edit')}
+                        </button>
                       )}
                       <button onClick={() => toggleActif(u)} className="px-2 py-1 text-xs bg-gray-200 text-gray-900 rounded hover:bg-gray-300">
-                        {u.actif ? 'Désactiver' : 'Activer'}
+                        {u.actif ? t('deactivate') : t('activate')}
                       </button>
                       {isSuperAdmin && (
-                        <button onClick={() => supprimer(u)} className="px-2 py-1 text-xs bg-red-600 text-white rounded hover:bg-red-700">Suppr.</button>
+                        <button onClick={() => supprimer(u)} className="px-2 py-1 text-xs bg-red-600 text-white rounded hover:bg-red-700">
+                          {t('deleteShort')}
+                        </button>
                       )}
                     </div>
                   </td>

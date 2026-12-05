@@ -2,16 +2,18 @@
 
 import { useRouter, usePathname } from 'next/navigation';
 import Link from 'next/link';
+import { useTranslations } from 'next-intl';
 
 interface Props {
   nomUtilisateur?: string;
   role?: string;
   homeHref?: string;
   homeLabel?: string;
-  logoutLabel?: string; // ⭐ NOUVEAU : texte du bouton de déconnexion
+  logoutLabel?: string;
 }
 
 export function Header({ nomUtilisateur, role, homeHref, homeLabel, logoutLabel }: Props) {
+  const t = useTranslations('Header');
   const router = useRouter();
   const pathname = usePathname();
 
@@ -21,7 +23,6 @@ export function Header({ nomUtilisateur, role, homeHref, homeLabel, logoutLabel 
     router.refresh();
   }
 
-  // Affiche le bouton retour seulement si on n'est pas déjà sur homeHref
   const showBack = homeHref && pathname !== homeHref;
 
   return (
@@ -33,20 +34,20 @@ export function Header({ nomUtilisateur, role, homeHref, homeLabel, logoutLabel 
             className="flex items-center gap-1 text-sm text-blue-600 hover:text-blue-800 hover:bg-blue-50 px-3 py-1.5 rounded-lg transition"
           >
             <span>←</span>
-            <span>{homeLabel ?? 'Retour'}</span>
+            <span>{homeLabel ?? t('back')}</span>
           </Link>
         )}
       </div>
       <div className="flex items-center gap-4">
         <div className="text-right">
-          <p className="text-sm font-medium text-gray-900">{nomUtilisateur ?? 'Utilisateur'}</p>
+          <p className="text-sm font-medium text-gray-900">{nomUtilisateur ?? t('userFallback')}</p>
           <p className="text-xs text-gray-500">{role}</p>
         </div>
         <button
           onClick={logout}
           className="px-3 py-1.5 text-sm bg-gray-200 text-gray-900 rounded-lg hover:bg-gray-300 transition"
         >
-          {logoutLabel ?? 'Déconnexion'}
+          {logoutLabel ?? t('logout')}
         </button>
       </div>
     </header>

@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useEffect, useMemo } from 'react';
+import { useTranslations, useFormatter } from 'next-intl';
 
 type Classe = {
   id: string;
@@ -34,8 +35,10 @@ type Archive = {
 type Onglet = 'supprimer' | 'archives';
 
 export default function ArchivesPage() {
-  const [onglet, setOnglet] = useState<Onglet>('supprimer');
+  const t = useTranslations('AdminArchives');
+  const format = useFormatter();
 
+  const [onglet, setOnglet] = useState<Onglet>('supprimer');
   const [annees, setAnnees] = useState<string[]>([]);
   const [anneeSelectionnee, setAnneeSelectionnee] = useState<string>('');
   const [classes, setClasses] = useState<Classe[]>([]);
@@ -48,12 +51,12 @@ export default function ArchivesPage() {
   const [archives, setArchives] = useState<Archive[]>([]);
   const [filtreAnneeArchive, setFiltreAnneeArchive] = useState<string>('TOUTES');
 
-  // Charger les années + archives au démarrage
   useEffect(() => {
     fetch('/api/archives')
       .then((r) => r.json())
       .then((data) => setAnnees(data.annees ?? []));
     chargerArchives();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   async function chargerArchives() {
@@ -61,7 +64,6 @@ export default function ArchivesPage() {
     if (res.ok) setArchives(await res.json());
   }
 
-  // Charger les classes quand l'année change
   useEffect(() => {
     if (!anneeSelectionnee) {
       setClasses([]);
@@ -81,9 +83,7 @@ export default function ArchivesPage() {
   }, [anneeSelectionnee]);
 
   const classesTriees = useMemo(() => {
-    return [...classes].sort((a, b) =>
-      (a.niveau + a.nom).localeCompare(b.niveau + b.nom)
-    );
+    return [...classes].sort((a, b) => (a.niveau + a.nom).localeCompare(b.niveau + b.nom));
   }, [classes]);
 
   const archivesFiltrees = useMemo(() => {
@@ -96,20 +96,13 @@ export default function ArchivesPage() {
   }, [archives]);
 
   function toggleClasse(id: string) {
-    setSelection((s) =>
-      s.includes(id) ? s.filter((x) => x !== id) : [...s, id]
-    );
+    setSelection((s) => (s.includes(id) ? s.filter((x) => x !== id) : [...s, id]));
   }
 
   function toggleTout() {
-    setSelection((s) =>
-      s.length === classes.length ? [] : classes.map((c) => c.id)
-    );
+    setSelection((s) => (s.length === classes.length ? [] : classes.map((c) => c.id)));
   }
 
-  // ============================================================
-  // EXPORT CSV + JSON
-  // ============================================================
   async function exporter() {
     if (!anneeSelectionnee) return;
     setLoading(true);
@@ -125,11 +118,10 @@ export default function ArchivesPage() {
     setLoading(false);
 
     if (!res.ok) {
-      setMessage('❌ ' + (data.erreur ?? 'Erreur'));
+      setMessage('❌ ' + (data.erreur ?? t('errorGeneric')));
       return;
     }
 
-    // Télécharger le CSV
     const blobCSV = new Blob([data.csv], { type: 'text/csv;charset=utf-8;' });
     const urlCSV = URL.createObjectURL(blobCSV);
     const aCSV = document.createElement('a');
@@ -138,7 +130,6 @@ export default function ArchivesPage() {
     aCSV.click();
     URL.revokeObjectURL(urlCSV);
 
-    // Télécharger le JSON
     const blobJSON = new Blob([data.json], { type: 'application/json;charset=utf-8;' });
     const urlJSON = URL.createObjectURL(blobJSON);
     const aJSON = document.createElement('a');
@@ -148,15 +139,15 @@ export default function ArchivesPage() {
     URL.revokeObjectURL(urlJSON);
 
     setMessage(
-      `✅ Archive créée : ${data.stats.nbNotes} notes, ${data.stats.nbPresences} présences, ` +
-      `${data.stats.nbEleves} élèves. Fichiers CSV et JSON téléchargés.`
+      '✅ ' + t('exportSuccess', {
+        notes: data.stats.nbNotes,
+        presences: data.stats.nbPresences,
+        eleves: data.stats.nbEleves,
+      })
     );
     chargerArchives();
   }
 
-  // ============================================================
-  // EXPORT PDF DES BULLETINS
-  // ============================================================
   async function exporterPDF() {
     if (!anneeSelectionnee) return;
     setLoading(true);
@@ -171,7 +162,7 @@ export default function ArchivesPage() {
 
       if (!res.ok) {
         const data = await res.json();
-        setMessage('❌ ' + (data.erreur ?? 'Erreur'));
+        setMessage('❌ ' + (data.erreur ?? t('errorGeneric')));
         setLoading(false);
         return;
       }
@@ -184,7 +175,7 @@ export default function ArchivesPage() {
       a.click();
       URL.revokeObjectURL(url);
 
-      setMessage('✅ PDF des bulletins téléchargé');
+      setMessage('✅ ' + t('pdfDownloaded'));
     } catch (e: any) {
       setMessage('❌ ' + e.message);
     } finally {
@@ -192,9 +183,6 @@ export default function ArchivesPage() {
     }
   }
 
-  // ============================================================
-  // SUPPRESSION AVEC ARCHIVAGE AUTO
-  // ============================================================
   async function confirmerSuppression() {
     setShowConfirm(false);
     setLoading(true);
@@ -210,19 +198,22 @@ export default function ArchivesPage() {
     setLoading(false);
 
     if (!res.ok) {
-      setMessage('❌ ' + (data.erreur ?? 'Erreur'));
+      setMessage('❌ ' + (data.erreur ?? t('errorGeneric')));
       return;
     }
 
     const d = data.details;
     setMessage(
-      `✅ ${data.nbSupprimees} classe(s) supprimée(s). Archive créée automatiquement ` +
-      `(${data.archiveStats?.nbNotes ?? d.nbNotes} notes sauvegardées). ` +
-      `${d.nbPresences} présence(s), ${d.nbEvaluations} évaluation(s), ${d.nbDevoirs} devoir(s) effacés.`
+      '✅ ' + t('deleteSuccess', {
+        nb: data.nbSupprimees,
+        notes: data.archiveStats?.nbNotes ?? d.nbNotes,
+        presences: d.nbPresences,
+        evaluations: d.nbEvaluations,
+        devoirs: d.nbDevoirs,
+      })
     );
     setSelection([]);
 
-    // Recharger les classes
     const r = await fetch('/api/archives?annee=' + encodeURIComponent(anneeSelectionnee));
     const refresh = await r.json();
     setClasses(refresh.classes ?? []);
@@ -230,13 +221,8 @@ export default function ArchivesPage() {
     chargerArchives();
   }
 
-  // ============================================================
-  // NETTOYAGE DES ARCHIVES > 10 ANS
-  // ============================================================
   async function nettoyerArchives() {
-    if (!confirm('Supprimer toutes les archives de plus de 10 ans ? Cette action est irréversible.')) {
-      return;
-    }
+    if (!confirm(t('confirmCleanup'))) return;
     setLoading(true);
     setMessage('');
 
@@ -245,23 +231,20 @@ export default function ArchivesPage() {
     setLoading(false);
 
     if (!res.ok) {
-      setMessage('❌ ' + (data.erreur ?? 'Erreur'));
+      setMessage('❌ ' + (data.erreur ?? t('errorGeneric')));
       return;
     }
 
     setMessage(
       data.nbSupprimees > 0
-        ? `✅ ${data.nbSupprimees} archive(s) de plus de 10 ans supprimée(s).`
-        : '✅ Aucune archive de plus de 10 ans à supprimer.'
+        ? '✅ ' + t('cleanupDone', { count: data.nbSupprimees })
+        : '✅ ' + t('cleanupNone')
     );
     chargerArchives();
   }
 
-  // ============================================================
-  // SUPPRIMER UNE ARCHIVE MANUELLEMENT
-  // ============================================================
   async function supprimerArchive(id: string) {
-    if (!confirm('Supprimer cette archive ? Cette action est irréversible.')) return;
+    if (!confirm(t('confirmDeleteArchive'))) return;
     const res = await fetch('/api/archives/liste?id=' + id, { method: 'DELETE' });
     if (res.ok) chargerArchives();
   }
@@ -269,13 +252,10 @@ export default function ArchivesPage() {
   return (
     <div className="max-w-6xl mx-auto space-y-6">
       <div>
-        <h1 className="text-2xl font-bold text-gray-900">📦 Archives</h1>
-        <p className="text-gray-500 mt-1">
-          Archiver et supprimer les données d'une année scolaire
-        </p>
+        <h1 className="text-2xl font-bold text-gray-900">📦 {t('title')}</h1>
+        <p className="text-gray-500 mt-1">{t('subtitle')}</p>
       </div>
 
-      {/* Onglets */}
       <div className="flex gap-2 border-b border-gray-200">
         <button
           onClick={() => setOnglet('supprimer')}
@@ -286,7 +266,7 @@ export default function ArchivesPage() {
               : 'border-transparent text-gray-600 hover:text-gray-900')
           }
         >
-          🗑️ Archiver & Supprimer
+          🗑️ {t('tabDelete')}
         </button>
         <button
           onClick={() => setOnglet('archives')}
@@ -297,18 +277,15 @@ export default function ArchivesPage() {
               : 'border-transparent text-gray-600 hover:text-gray-900')
           }
         >
-          📁 Archives sauvegardées ({archives.length})
+          📁 {t('tabArchives', { count: archives.length })}
         </button>
       </div>
 
-      {/* ============================================================ */}
-      {/* ONGLET 1 : SUPPRIMER */}
-      {/* ============================================================ */}
       {onglet === 'supprimer' && (
         <>
           <div className="bg-white rounded-xl shadow-sm border border-gray-100 p-6">
             <label className="block text-sm font-medium text-gray-700 mb-2">
-              Année scolaire à archiver / supprimer
+              {t('selectYearLabel')}
             </label>
             <div className="flex flex-wrap gap-3">
               <select
@@ -316,7 +293,7 @@ export default function ArchivesPage() {
                 onChange={(e) => setAnneeSelectionnee(e.target.value)}
                 className="flex-1 min-w-[200px] border border-gray-300 rounded-lg px-3 py-2 text-sm"
               >
-                <option value="">— Sélectionner une année —</option>
+                <option value="">{t('selectYearPlaceholder')}</option>
                 {annees.map((a) => (
                   <option key={a} value={a}>{a}</option>
                 ))}
@@ -329,47 +306,44 @@ export default function ArchivesPage() {
                     disabled={loading}
                     className="bg-green-600 text-white px-4 py-2 rounded-lg hover:bg-green-700 disabled:opacity-50 text-sm font-medium"
                   >
-                    {loading ? 'Export...' : '📥 Exporter (CSV + JSON)'}
+                    {loading ? t('exporting') : '📥 ' + t('exportButton')}
                   </button>
                   <button
                     onClick={exporterPDF}
                     disabled={loading}
                     className="bg-purple-600 text-white px-4 py-2 rounded-lg hover:bg-purple-700 disabled:opacity-50 text-sm font-medium"
                   >
-                    {loading ? 'PDF...' : '📄 Exporter bulletins PDF'}
+                    {loading ? t('pdfLoading') : '📄 ' + t('exportPdfButton')}
                   </button>
                 </>
               )}
             </div>
             {annees.length === 0 && (
-              <p className="text-xs text-gray-500 mt-2">
-                Aucune année scolaire enregistrée.
-              </p>
+              <p className="text-xs text-gray-500 mt-2">{t('noYearRegistered')}</p>
             )}
           </div>
 
-          {/* Stats de l'année */}
           {stats && (
             <div className="grid grid-cols-2 md:grid-cols-5 gap-3">
               <div className="bg-blue-50 rounded-xl p-4 border border-blue-100">
                 <p className="text-2xl font-bold text-blue-700">{stats.nbClasses}</p>
-                <p className="text-xs text-blue-700 uppercase">Classes</p>
+                <p className="text-xs text-blue-700 uppercase">{t('statClasses')}</p>
               </div>
               <div className="bg-green-50 rounded-xl p-4 border border-green-100">
                 <p className="text-2xl font-bold text-green-700">{stats.nbEleves}</p>
-                <p className="text-xs text-green-700 uppercase">Élèves</p>
+                <p className="text-xs text-green-700 uppercase">{t('statStudents')}</p>
               </div>
               <div className="bg-purple-50 rounded-xl p-4 border border-purple-100">
                 <p className="text-2xl font-bold text-purple-700">{stats.nbCours}</p>
-                <p className="text-xs text-purple-700 uppercase">Cours</p>
+                <p className="text-xs text-purple-700 uppercase">{t('statCourses')}</p>
               </div>
               <div className="bg-orange-50 rounded-xl p-4 border border-orange-100">
                 <p className="text-2xl font-bold text-orange-700">{stats.nbNotes}</p>
-                <p className="text-xs text-orange-700 uppercase">Notes</p>
+                <p className="text-xs text-orange-700 uppercase">{t('statNotes')}</p>
               </div>
               <div className="bg-red-50 rounded-xl p-4 border border-red-100">
                 <p className="text-2xl font-bold text-red-700">{stats.nbPresences}</p>
-                <p className="text-xs text-red-700 uppercase">Présences</p>
+                <p className="text-xs text-red-700 uppercase">{t('statPresences')}</p>
               </div>
             </div>
           )}
@@ -377,39 +351,35 @@ export default function ArchivesPage() {
           {anneeSelectionnee && (
             <>
               {loading ? (
-                <div className="text-center py-8 text-gray-500">Chargement…</div>
+                <div className="text-center py-8 text-gray-500">{t('loading')}</div>
               ) : classes.length === 0 ? (
                 <div className="bg-white rounded-xl shadow-sm border border-gray-100 p-6 text-center">
                   <p className="text-gray-500 text-sm">
-                    Aucune classe pour l'année {anneeSelectionnee}.
+                    {t('noClassForYear', { year: anneeSelectionnee })}
                   </p>
                 </div>
               ) : (
                 <>
-                  {/* Barre d'actions */}
                   <div className="flex flex-wrap items-center gap-3 bg-white rounded-xl shadow-sm border border-gray-100 p-4">
                     <button
                       onClick={toggleTout}
                       className="px-3 py-2 text-sm bg-gray-200 rounded hover:bg-gray-300"
                     >
-                      {selection.length === classes.length
-                        ? 'Désélectionner tout'
-                        : 'Tout sélectionner'}
+                      {selection.length === classes.length ? t('deselectAll') : t('selectAll')}
                     </button>
                     <span className="text-sm text-gray-600">
-                      {selection.length} / {classes.length} classe(s) sélectionnée(s)
+                      {t('selectionInfo', { selected: selection.length, total: classes.length })}
                     </span>
                     {selection.length > 0 && (
                       <button
                         onClick={() => setShowConfirm(true)}
                         className="ml-auto bg-red-600 text-white px-4 py-2 rounded-lg hover:bg-red-700 text-sm font-medium"
                       >
-                        🗑️ Supprimer les {selection.length} classes sélectionnées
+                        🗑️ {t('deleteSelected', { count: selection.length })}
                       </button>
                     )}
                   </div>
 
-                  {/* Tableau des classes */}
                   <div className="overflow-x-auto rounded-xl border border-gray-100">
                     <table className="w-full bg-white">
                       <thead className="bg-gray-50">
@@ -422,31 +392,18 @@ export default function ArchivesPage() {
                               className="rounded"
                             />
                           </th>
-                          <th className="text-left px-4 py-3 text-xs font-semibold text-gray-600 uppercase">
-                            Classe
-                          </th>
-                          <th className="text-left px-4 py-3 text-xs font-semibold text-gray-600 uppercase">
-                            Niveau
-                          </th>
-                          <th className="text-left px-4 py-3 text-xs font-semibold text-gray-600 uppercase">
-                            Prof. principal
-                          </th>
-                          <th className="text-center px-4 py-3 text-xs font-semibold text-gray-600 uppercase">
-                            Élèves
-                          </th>
-                          <th className="text-center px-4 py-3 text-xs font-semibold text-gray-600 uppercase">
-                            Cours
-                          </th>
+                          <th className="text-left px-4 py-3 text-xs font-semibold text-gray-600 uppercase">{t('colClass')}</th>
+                          <th className="text-left px-4 py-3 text-xs font-semibold text-gray-600 uppercase">{t('colLevel')}</th>
+                          <th className="text-left px-4 py-3 text-xs font-semibold text-gray-600 uppercase">{t('colMainTeacher')}</th>
+                          <th className="text-center px-4 py-3 text-xs font-semibold text-gray-600 uppercase">{t('colStudents')}</th>
+                          <th className="text-center px-4 py-3 text-xs font-semibold text-gray-600 uppercase">{t('colCourses')}</th>
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-gray-100">
                         {classesTriees.map((c) => (
                           <tr
                             key={c.id}
-                            className={
-                              'hover:bg-gray-50 ' +
-                              (selection.includes(c.id) ? 'bg-red-50' : '')
-                            }
+                            className={'hover:bg-gray-50 ' + (selection.includes(c.id) ? 'bg-red-50' : '')}
                           >
                             <td className="px-3 py-3 text-center">
                               <input
@@ -487,9 +444,7 @@ export default function ArchivesPage() {
             <div
               className={
                 'p-3 rounded ' +
-                (message.startsWith('✅')
-                  ? 'bg-green-50 text-green-700'
-                  : 'bg-red-50 text-red-700')
+                (message.startsWith('✅') ? 'bg-green-50 text-green-700' : 'bg-red-50 text-red-700')
               }
             >
               {message}
@@ -498,20 +453,16 @@ export default function ArchivesPage() {
         </>
       )}
 
-      {/* ============================================================ */}
-      {/* ONGLET 2 : ARCHIVES SAUVEGARDEES */}
-      {/* ============================================================ */}
       {onglet === 'archives' && (
         <>
-          {/* Barre d'actions */}
           <div className="bg-white rounded-xl shadow-sm border border-gray-100 p-4 flex flex-wrap items-center gap-3">
-            <label className="text-sm font-medium text-gray-700">Filtrer par année :</label>
+            <label className="text-sm font-medium text-gray-700">{t('filterByYear')}</label>
             <select
               value={filtreAnneeArchive}
               onChange={(e) => setFiltreAnneeArchive(e.target.value)}
               className="border border-gray-300 rounded-lg px-3 py-2 text-sm"
             >
-              <option value="TOUTES">Toutes les années ({archives.length})</option>
+              <option value="TOUTES">{t('allYears', { count: archives.length })}</option>
               {anneesArchives.map((a) => (
                 <option key={a} value={a}>
                   {a} ({archives.filter((ar) => ar.anneeScolaire === a).length})
@@ -524,16 +475,14 @@ export default function ArchivesPage() {
               disabled={loading}
               className="ml-auto bg-orange-600 text-white px-4 py-2 rounded-lg hover:bg-orange-700 disabled:opacity-50 text-sm font-medium"
             >
-              {loading ? 'Nettoyage...' : '🧹 Nettoyer les archives > 10 ans'}
+              {loading ? t('cleaning') : '🧹 ' + t('cleanupButton')}
             </button>
           </div>
 
           {archivesFiltrees.length === 0 ? (
             <div className="bg-white rounded-xl shadow-sm border border-gray-100 p-6 text-center">
               <p className="text-gray-500 text-sm">
-                {archives.length === 0
-                  ? 'Aucune archive sauvegardée.'
-                  : 'Aucune archive pour cette année.'}
+                {archives.length === 0 ? t('noArchives') : t('noArchiveForYear')}
               </p>
             </div>
           ) : (
@@ -546,40 +495,38 @@ export default function ArchivesPage() {
                   <div className="flex-1 min-w-[200px]">
                     <p className="font-medium text-gray-900">{a.nom}</p>
                     <p className="text-xs text-gray-500 mt-1">
-                      {new Date(a.createdAt).toLocaleString('fr-FR')} · {a.type} · {a.format.toUpperCase()}
+                      {format.dateTime(new Date(a.createdAt), { dateStyle: 'short', timeStyle: 'short' })} · {a.type} · {a.format.toUpperCase()}
                     </p>
                   </div>
                   <div className="flex flex-wrap gap-3 text-xs">
                     <span className="bg-blue-50 text-blue-700 px-2 py-1 rounded">
-                      {a.nbClasses} classe(s)
+                      {t('archiveClasses', { count: a.nbClasses })}
                     </span>
                     <span className="bg-green-50 text-green-700 px-2 py-1 rounded">
-                      {a.nbEleves} élève(s)
+                      {t('archiveStudents', { count: a.nbEleves })}
                     </span>
                     <span className="bg-orange-50 text-orange-700 px-2 py-1 rounded">
-                      {a.nbNotes} note(s)
+                      {t('archiveNotes', { count: a.nbNotes })}
                     </span>
                   </div>
                   <div className="flex gap-2">
-                    {/* Bouton JSON existant */}
                     <a
                       href={'/api/archives/telecharger?id=' + a.id}
                       className="px-3 py-1.5 text-xs bg-blue-600 text-white rounded hover:bg-blue-700"
                     >
-                      📥 Télécharger JSON
+                      📥 {t('downloadJson')}
                     </a>
-                    {/* ⭐ Nouveau bouton PDF */}
                     <a
                       href={'/api/archives/pdf/' + a.id}
                       className="px-3 py-1.5 text-xs bg-red-600 text-white rounded hover:bg-red-700"
                     >
-                      📄 Télécharger PDF
+                      📄 {t('downloadPdf')}
                     </a>
                     <button
                       onClick={() => supprimerArchive(a.id)}
                       className="px-3 py-1.5 text-xs bg-gray-200 text-gray-800 rounded hover:bg-gray-300"
                     >
-                      Suppr.
+                      {t('deleteShort')}
                     </button>
                   </div>
                 </div>
@@ -591,9 +538,7 @@ export default function ArchivesPage() {
             <div
               className={
                 'p-3 rounded ' +
-                (message.startsWith('✅')
-                  ? 'bg-green-50 text-green-700'
-                  : 'bg-red-50 text-red-700')
+                (message.startsWith('✅') ? 'bg-green-50 text-green-700' : 'bg-red-50 text-red-700')
               }
             >
               {message}
@@ -602,39 +547,27 @@ export default function ArchivesPage() {
         </>
       )}
 
-      {/* ============================================================ */}
-      {/* MODAL DE CONFIRMATION */}
-      {/* ============================================================ */}
       {showConfirm && (
         <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
           <div className="bg-white rounded-2xl shadow-xl max-w-md w-full p-6 space-y-4">
-            <h2 className="text-xl font-bold text-red-600">
-              ⚠️ Confirmation de suppression
-            </h2>
+            <h2 className="text-xl font-bold text-red-600">⚠️ {t('confirmTitle')}</h2>
             <p className="text-sm text-gray-700">
-              Vous allez <strong>archiver automatiquement</strong> puis supprimer{' '}
-              <strong>{selection.length} classe(s)</strong> de{' '}
-              <strong>{anneeSelectionnee}</strong>.
+              {t('confirmMessage', { count: selection.length, year: anneeSelectionnee })}
             </p>
 
             <div className="bg-blue-50 border border-blue-200 rounded-lg p-3 text-sm text-blue-800 space-y-1">
-              <p className="font-medium">📁 Archive automatique :</p>
+              <p className="font-medium">📁 {t('autoArchiveTitle')}</p>
               <ul className="list-disc list-inside text-xs space-y-0.5">
-                <li>{stats?.nbNotes ?? 0} note(s) sauvegardées</li>
-                <li>{stats?.nbPresences ?? 0} présence(s) sauvegardées</li>
-                <li>{stats?.nbEleves ?? 0} élève(s) sauvegardés</li>
-                <li>Consultable et téléchargeable dans l'onglet "Archives"</li>
+                <li>{t('autoArchiveNotes', { count: stats?.nbNotes ?? 0 })}</li>
+                <li>{t('autoArchivePresences', { count: stats?.nbPresences ?? 0 })}</li>
+                <li>{t('autoArchiveStudents', { count: stats?.nbEleves ?? 0 })}</li>
+                <li>{t('autoArchiveHint')}</li>
               </ul>
             </div>
 
             <div className="bg-red-50 border border-red-200 rounded-lg p-3 text-sm text-red-800">
-              <p className="font-semibold">
-                ⚠️ Les classes et leurs données seront ensuite supprimées définitivement.
-              </p>
-              <p className="text-xs mt-1">
-                Les comptes utilisateurs (élèves, profs) ne sont pas supprimés, seules les
-                données liées à ces classes le sont.
-              </p>
+              <p className="font-semibold">{t('warningDelete')}</p>
+              <p className="text-xs mt-1">{t('warningDeleteHint')}</p>
             </div>
 
             <div className="flex gap-3 pt-2">
@@ -643,13 +576,13 @@ export default function ArchivesPage() {
                 disabled={loading}
                 className="flex-1 bg-red-600 text-white px-4 py-2 rounded-lg hover:bg-red-700 disabled:opacity-50 font-medium"
               >
-                {loading ? 'Traitement...' : 'Archiver et supprimer'}
+                {loading ? t('processing') : t('confirmButton')}
               </button>
               <button
                 onClick={() => setShowConfirm(false)}
                 className="flex-1 bg-gray-200 text-gray-900 px-4 py-2 rounded-lg hover:bg-gray-300"
               >
-                Annuler
+                {t('cancel')}
               </button>
             </div>
           </div>

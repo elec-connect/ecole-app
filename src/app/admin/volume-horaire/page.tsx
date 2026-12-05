@@ -1,11 +1,14 @@
 'use client';
 
 import { useState, useEffect } from 'react';
+import { useTranslations } from 'next-intl';
 
 type Classe = { id: string; nom: string; niveau: string };
 type Matiere = { id: string; nom: string; coefficient: number };
 
 export default function VolumeHorairePage() {
+  const t = useTranslations('AdminVolumeHoraire');
+
   const [classes, setClasses] = useState<Classe[]>([]);
   const [matieres, setMatieres] = useState<Matiere[]>([]);
   const [classeId, setClasseId] = useState('');
@@ -41,13 +44,13 @@ export default function VolumeHorairePage() {
   }
 
   function recalculer(h: Record<string, string>) {
-    let t = 0;
-    Object.values(h).forEach((v) => { t += parseInt(v) || 0; });
-    setTotal(t);
+    let tot = 0;
+    Object.values(h).forEach((v) => { tot += parseInt(v) || 0; });
+    setTotal(tot);
   }
 
-  useEffect(() => { chargerListes(); }, []);
-  useEffect(() => { chargerVolumes(classeId); }, [classeId]);
+  useEffect(() => { chargerListes(); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, []);
+  useEffect(() => { chargerVolumes(classeId); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, [classeId]);
 
   function setHeure(matiereId: string, valeur: string) {
     const newHeures = { ...heures, [matiereId]: valeur };
@@ -60,7 +63,7 @@ export default function VolumeHorairePage() {
   }
 
   async function enregistrer() {
-    if (!classeId) { setMessage('❌ Sélectionnez une classe'); return; }
+    if (!classeId) { setMessage('❌ ' + t('errorSelectClass')); return; }
     setLoading(true);
     setMessage('');
 
@@ -79,23 +82,21 @@ export default function VolumeHorairePage() {
     });
 
     setLoading(false);
-    setMessage(res.ok ? '✅ Volume horaire + coefficients enregistrés' : '❌ Erreur');
+    setMessage(res.ok ? '✅ ' + t('successSaved') : '❌ ' + t('errorGeneric'));
   }
 
   return (
     <div className="max-w-4xl mx-auto space-y-6">
       <div>
-        <h1 className="text-2xl font-bold text-gray-900">Volume horaire & coefficients</h1>
-        <p className="text-gray-500 mt-1">
-          Pour chaque classe, définissez les heures par semaine ET le coefficient de chaque matière
-        </p>
+        <h1 className="text-2xl font-bold text-gray-900">{t('title')}</h1>
+        <p className="text-gray-500 mt-1">{t('subtitle')}</p>
       </div>
 
       <div className="bg-white rounded-xl shadow-sm border border-gray-100 p-6 space-y-4">
         <div>
-          <label className="block text-sm font-medium text-gray-700 mb-1">Classe</label>
+          <label className="block text-sm font-medium text-gray-700 mb-1">{t('classLabel')}</label>
           <select value={classeId} onChange={(e) => setClasseId(e.target.value)} className="w-full md:w-96 border border-gray-300 rounded-lg px-3 py-2 text-sm">
-            <option value="">— Sélectionner —</option>
+            <option value="">{t('selectClass')}</option>
             {classes.map((c) => <option key={c.id} value={c.id}>{c.nom} ({c.niveau})</option>)}
           </select>
         </div>
@@ -104,8 +105,8 @@ export default function VolumeHorairePage() {
           <>
             <div className="bg-blue-50 rounded-lg p-3 border border-blue-200">
               <p className="text-sm text-blue-800">
-                <strong>Total :</strong> {total}h / semaine
-                {total > 35 && <span className="text-red-600 ml-2">⚠️ Plus de 35h !</span>}
+                <strong>{t('totalLabel')} :</strong> {total}h {t('perWeek')}
+                {total > 35 && <span className="text-red-600 ml-2">⚠️ {t('totalWarning')}</span>}
               </p>
             </div>
 
@@ -113,10 +114,10 @@ export default function VolumeHorairePage() {
               <table className="w-full bg-white">
                 <thead className="bg-gray-50">
                   <tr>
-                    <th className="text-left px-4 py-3 text-xs font-semibold text-gray-600 uppercase">Matière</th>
-                    <th className="text-center px-4 py-3 text-xs font-semibold text-gray-600 uppercase">Coef. global</th>
-                    <th className="text-center px-4 py-3 text-xs font-semibold text-gray-600 uppercase w-32">Heures/sem</th>
-                    <th className="text-center px-4 py-3 text-xs font-semibold text-gray-600 uppercase w-32">Coef. classe</th>
+                    <th className="text-left px-4 py-3 text-xs font-semibold text-gray-600 uppercase">{t('colSubject')}</th>
+                    <th className="text-center px-4 py-3 text-xs font-semibold text-gray-600 uppercase">{t('colGlobalCoef')}</th>
+                    <th className="text-center px-4 py-3 text-xs font-semibold text-gray-600 uppercase w-32">{t('colHours')}</th>
+                    <th className="text-center px-4 py-3 text-xs font-semibold text-gray-600 uppercase w-32">{t('colClassCoef')}</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-gray-100">
@@ -126,9 +127,7 @@ export default function VolumeHorairePage() {
                       <td className="px-4 py-2 text-sm text-center text-gray-400">{m.coefficient}</td>
                       <td className="px-4 py-2 text-center">
                         <input
-                          type="number"
-                          min="0"
-                          max="12"
+                          type="number" min="0" max="12"
                           value={heures[m.id] ?? '0'}
                           onChange={(e) => setHeure(m.id, e.target.value)}
                           className="w-20 border border-gray-300 rounded px-2 py-1 text-sm text-center"
@@ -136,9 +135,7 @@ export default function VolumeHorairePage() {
                       </td>
                       <td className="px-4 py-2 text-center">
                         <input
-                          type="number"
-                          min="1"
-                          max="10"
+                          type="number" min="1" max="10"
                           value={coefs[m.id] ?? String(m.coefficient)}
                           onChange={(e) => setCoef(m.id, e.target.value)}
                           className="w-20 border border-blue-300 rounded px-2 py-1 text-sm text-center bg-blue-50"
@@ -152,7 +149,7 @@ export default function VolumeHorairePage() {
 
             <div className="flex items-center gap-3">
               <button onClick={enregistrer} disabled={loading} className="bg-blue-600 text-white px-6 py-2 rounded-lg hover:bg-blue-700 disabled:opacity-50">
-                {loading ? 'Enregistrement...' : 'Enregistrer heures + coefficients'}
+                {loading ? t('saving') : t('saveButton')}
               </button>
               {message && <span className="text-sm">{message}</span>}
             </div>

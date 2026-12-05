@@ -5,6 +5,7 @@ import { redirect } from 'next/navigation';
 import { revalidatePath } from 'next/cache';
 import bcrypt from 'bcryptjs';
 import { Resend } from 'resend';
+import { getTranslations, getFormatter } from 'next-intl/server';
 
 export const dynamic = 'force-dynamic';
 
@@ -18,6 +19,7 @@ async function approuver(id: string) {
     redirect('/login');
   }
 
+  const t = await getTranslations('AdminDemandesInscription');
   const db = await getPrismaDynamic();
   const demande = await db.demandeInscription.findUnique({ where: { id } });
 
@@ -32,7 +34,6 @@ async function approuver(id: string) {
     redirect('/admin/demandes-inscription?erreur=annee-manquante');
   }
 
-  // ⭐ Charger les niveaux depuis la base
   const niveaux = await db.niveau.findMany({
     where: { actif: true },
     orderBy: { ordre: 'asc' },
@@ -40,48 +41,33 @@ async function approuver(id: string) {
   const niveauObj = niveaux.find((n) => n.code === demande.niveauDemande);
   const niveauCourt = niveauObj?.nom.split(' ')[0] || demande.niveauDemande;
 
-  // ============================================================
-  // ⭐ TROUVER OU CRÉER LA CLASSE
-  // ============================================================
-
-  // 1. Récupérer toutes les classes existantes pour ce niveau
   const classesDuNiveau = await db.classe.findMany({
-    where: {
-      niveau: demande.niveauDemande,
-      anneeScolaire,
-    },
-    include: {
-      _count: { select: { inscriptions: true } },
-    },
-    orderBy: { nom: 'asc' }, // A, B, C, D, E...
+    where: { niveau: demande.niveauDemande, anneeScolaire },
+    include: { _count: { select: { inscriptions: true } } },
+    orderBy: { nom: 'asc' },
   });
 
   let classe;
 
   if (classesDuNiveau.length === 0) {
-    // ⭐ Aucune classe n'existe → créer la section A automatiquement
     classe = await db.classe.create({
       data: {
         nom: `${niveauCourt} A`,
         niveau: demande.niveauDemande,
-        niveauId: niveauObj?.id, // ⭐ Lien vers Niveau
+        niveauId: niveauObj?.id,
         anneeScolaire,
       },
       include: { _count: { select: { inscriptions: true } } },
     });
-    console.log(`[APPROBATION] Classe créée automatiquement : ${classe.nom}`);
   } else {
-    // 2. Chercher la première classe qui n'est pas pleine
     classe = classesDuNiveau.find((c) => c._count.inscriptions < CAPACITE_MAX);
 
-    // 3. Si toutes les classes sont pleines → créer une nouvelle section
     if (!classe) {
       const sectionsUtilisees = classesDuNiveau.map((c) => {
         const parts = c.nom.split(' ');
-        return parts[parts.length - 1]; // Dernière partie = la section (A, B, C...)
+        return parts[parts.length - 1];
       });
 
-      // Trouver la première section libre
       const sectionLibre = SECTIONS.find((s) => !sectionsUtilisees.includes(s));
 
       if (!sectionLibre) {
@@ -92,18 +78,14 @@ async function approuver(id: string) {
         data: {
           nom: `${niveauCourt} ${sectionLibre}`,
           niveau: demande.niveauDemande,
-          niveauId: niveauObj?.id, // ⭐ Lien vers Niveau
+          niveauId: niveauObj?.id,
           anneeScolaire,
         },
         include: { _count: { select: { inscriptions: true } } },
       });
-      console.log(`[APPROBATION] Nouvelle section créée automatiquement : ${classe.nom}`);
     }
   }
 
-  // ============================================================
-  // GÉNÉRATION DES IDENTIFIANTS
-  // ============================================================
   const mdpEleve = Math.random().toString(36).slice(-8) + 'A1!';
   const mdpParent = Math.random().toString(36).slice(-8) + 'A1!';
   const hashEleve = await bcrypt.hash(mdpEleve, 10);
@@ -111,11 +93,7 @@ async function approuver(id: string) {
 
   try {
     await db.$transaction(async (tx) => {
-      // 1. Gérer le parent
-      let parent = await tx.user.findUnique({
-        where: { email: demande.emailParent },
-      });
-
+      let parent = await tx.user.findUnique({ where: { email: demande.emailParent } });
       if (!parent) {
         parent = await tx.user.create({
           data: {
@@ -134,11 +112,7 @@ async function approuver(id: string) {
         });
       }
 
-      // 2. Gérer l'élève
-      let etudiant = await tx.user.findUnique({
-        where: { email: demande.emailEleve },
-      });
-
+      let etudiant = await tx.user.findUnique({ where: { email: demande.emailEleve } });
       if (!etudiant) {
         etudiant = await tx.user.create({
           data: {
@@ -163,24 +137,15 @@ async function approuver(id: string) {
         });
       }
 
-      // 3. Lier le parent à l'élève
       const lienExistant = await tx.parentEleve.findUnique({
-        where: {
-          parentId_eleveId: { parentId: parent.id, eleveId: etudiant.id },
-        },
+        where: { parentId_eleveId: { parentId: parent.id, eleveId: etudiant.id } },
       });
-
       if (!lienExistant) {
         await tx.parentEleve.create({
-          data: {
-            parentId: parent.id,
-            eleveId: etudiant.id,
-            relation: 'parent',
-          },
+          data: { parentId: parent.id, eleveId: etudiant.id, relation: 'parent' },
         });
       }
 
-      // 4. Inscrire l'élève
       const inscriptionExistante = await tx.inscription.findFirst({
         where: {
           etudiantId: etudiant.id,
@@ -188,7 +153,6 @@ async function approuver(id: string) {
           anneeScolaire: classe!.anneeScolaire,
         },
       });
-
       if (!inscriptionExistante) {
         await tx.inscription.create({
           data: {
@@ -199,66 +163,60 @@ async function approuver(id: string) {
         });
       }
 
-      // 5. Marquer la demande comme approuvée
       await tx.demandeInscription.update({
         where: { id },
         data: {
           statut: 'APPROUVEE',
           etudiantId: etudiant.id,
           parentId: parent.id,
-          niveauDemandeId: niveauObj?.id, // ⭐ Lien vers Niveau
+          niveauDemandeId: niveauObj?.id,
         },
       });
     });
 
-    // 6. Envoyer l'email
+    // Email traduit
     try {
       if (config.resendApiKey && config.emailFrom) {
         const resend = new Resend(config.resendApiKey);
+
+        const emailHtml = `
+          <div style="font-family: sans-serif; max-width: 600px; margin: 0 auto; padding: 20px;">
+            <h2 style="color: #1e40af;">${t('emailTitle')}</h2>
+            <p>${t('emailIntro', { prenom: demande.prenom, nom: demande.nom, classe: classe!.nom })}</p>
+
+            <h3 style="color: #1e40af; margin-top: 24px;">👦 ${t('emailStudentSection')}</h3>
+            <p>
+              <strong>${t('emailEmailLabel')} :</strong> ${demande.emailEleve}<br/>
+              <strong>${t('emailPasswordLabel')} :</strong> ${mdpEleve}
+            </p>
+
+            <h3 style="color: #1e40af; margin-top: 24px;">👨‍👩‍👦 ${t('emailParentSection')}</h3>
+            <p>
+              <strong>${t('emailEmailLabel')} :</strong> ${demande.emailParent}<br/>
+              <strong>${t('emailPasswordLabel')} :</strong> ${mdpParent}
+            </p>
+
+            <p style="margin-top: 24px;">
+              ${t('emailLoginHint', { url: `${appUrl}/login` })}
+            </p>
+
+            <div style="background: #fef3c7; border-left: 4px solid #f59e0b; padding: 16px; margin: 24px 0; border-radius: 8px;">
+              <p style="margin: 0 0 8px 0; font-weight: bold; color: #92400e;">⚠️ ${t('emailActionTitle')}</p>
+              <p style="margin: 0; color: #78350f;">${t('emailActionText')}</p>
+              <p style="margin: 8px 0 0 0; color: #78350f;">${t('emailActionNote')}</p>
+            </div>
+
+            <p style="color: #6b7280; font-size: 14px; margin-top: 32px;">
+              ${t('emailSignature')}
+            </p>
+          </div>
+        `;
+
         await resend.emails.send({
           from: config.emailFrom,
           to: demande.emailParent,
-          subject: 'Inscription validée — Identifiants de connexion',
-          html: `
-  <div style="font-family: sans-serif; max-width: 600px; margin: 0 auto; padding: 20px;">
-    <h2 style="color: #1e40af;">Inscription validée !</h2>
-    <p>Le compte de <strong>${demande.prenom} ${demande.nom}</strong> a été créé et inscrit en <strong>${classe!.nom}</strong>.</p>
-
-    <h3 style="color: #1e40af; margin-top: 24px;">👦 Élève</h3>
-    <p>
-      <strong>Email :</strong> ${demande.emailEleve}<br/>
-      <strong>Mot de passe :</strong> ${mdpEleve}
-    </p>
-
-    <h3 style="color: #1e40af; margin-top: 24px;">👨‍👩‍👦 Parent</h3>
-    <p>
-      <strong>Email :</strong> ${demande.emailParent}<br/>
-      <strong>Mot de passe :</strong> ${mdpParent}
-    </p>
-
-    <p style="margin-top: 24px;">
-      Connectez-vous sur <a href="${appUrl}/login">${appUrl}/login</a>
-    </p>
-
-    <div style="background: #fef3c7; border-left: 4px solid #f59e0b; padding: 16px; margin: 24px 0; border-radius: 8px;">
-      <p style="margin: 0 0 8px 0; font-weight: bold; color: #92400e;">
-        ⚠️ Action requise
-      </p>
-      <p style="margin: 0; color: #78350f;">
-        Merci de contacter l'école <strong>le plus rapidement possible</strong> pour 
-        <strong>terminer l'inscription</strong> et finaliser le dossier de votre enfant.
-      </p>
-      <p style="margin: 8px 0 0 0; color: #78350f;">
-        Sans cette étape, l'inscription ne sera pas complète.
-      </p>
-    </div>
-
-    <p style="color: #6b7280; font-size: 14px; margin-top: 32px;">
-      Cordialement,<br/>
-      L'administration de l'école
-    </p>
-  </div>
-`,
+          subject: t('emailSubject'),
+          html: emailHtml,
         });
       }
     } catch (e) {
@@ -281,8 +239,9 @@ async function rejeter(formData: FormData) {
     redirect('/login');
   }
 
+  const t = await getTranslations('AdminDemandesInscription');
   const id = formData.get('id') as string;
-  const motif = (formData.get('motif') as string) || 'Non spécifié';
+  const motif = (formData.get('motif') as string) || t('reasonNotSpecified');
 
   const db = await getPrismaDynamic();
   await db.demandeInscription.update({
@@ -299,6 +258,8 @@ export default async function AdminDemandesInscriptionPage({
 }: {
   searchParams: Promise<{ erreur?: string; success?: string }>;
 }) {
+  const t = await getTranslations('AdminDemandesInscription');
+  const format = await getFormatter();
   const params = await searchParams;
 
   const session = await getSession();
@@ -308,7 +269,6 @@ export default async function AdminDemandesInscriptionPage({
 
   const db = await getPrismaDynamic();
 
-  // ⭐ Charger les niveaux + les demandes en parallèle
   const [demandes, niveaux] = await Promise.all([
     db.demandeInscription.findMany({
       where: { statut: 'EN_ATTENTE' },
@@ -320,55 +280,54 @@ export default async function AdminDemandesInscriptionPage({
     }),
   ]);
 
-  // Dictionnaire code → nom pour l'affichage
   const niveauxMap = new Map(niveaux.map((n) => [n.code, n.nom]));
 
   return (
     <div className="space-y-6">
-      <h1 className="text-2xl font-bold">📝 Demandes de pré-inscription</h1>
+      <h1 className="text-2xl font-bold">📝 {t('title')}</h1>
 
       {params.success && (
         <div className="bg-green-50 border border-green-200 text-green-700 p-4 rounded-lg text-sm">
-          ✅ Demande traitée avec succès. Les identifiants élève et parent ont été envoyés par email.
+          ✅ {t('successMessage')}
         </div>
       )}
 
       {params.erreur === 'classes-pleines' && (
         <div className="bg-red-50 border border-red-200 text-red-700 p-4 rounded-lg text-sm">
-          ❌ Toutes les classes de ce niveau sont pleines (30 élèves maximum par classe) et les sections A-M sont épuisées.
-          Créez manuellement une nouvelle classe dans{' '}
-          <a href="/admin/classes" className="underline font-medium">/admin/classes</a>.
+          ❌ {t('errorClassesFull')}{' '}
+          <a href="/admin/classes" className="underline font-medium">{t('createClassLink')}</a>.
         </div>
       )}
 
       {params.erreur === 'creation-compte' && (
         <div className="bg-red-50 border border-red-200 text-red-700 p-4 rounded-lg text-sm">
-          ❌ Erreur lors de la création des comptes. Vérifiez les logs serveur ou assurez-vous que l'email de l'élève n'est pas déjà utilisé.
+          ❌ {t('errorAccountCreation')}
         </div>
       )}
 
       {params.erreur === 'annee-manquante' && (
         <div className="bg-red-50 border border-red-200 text-red-700 p-4 rounded-lg text-sm">
-          ❌ Année scolaire non configurée. Allez dans <a href="/admin/configuration" className="underline">/admin/configuration</a>.
+          ❌ {t('errorMissingYear')}{' '}
+          <a href="/admin/configuration" className="underline">/admin/configuration</a>.
         </div>
       )}
 
-      <p className="text-gray-500">{demandes.length} demande(s) en attente</p>
+      <p className="text-gray-500">{t('pendingCount', { count: demandes.length })}</p>
 
       {demandes.length === 0 ? (
         <div className="bg-white p-8 rounded-xl text-center text-gray-500">
-          Aucune demande en attente.
+          {t('noPending')}
         </div>
       ) : (
         <div className="bg-white rounded-xl shadow-sm overflow-hidden">
           <table className="w-full text-sm">
             <thead className="bg-gray-50 border-b">
               <tr>
-                <th className="p-3 text-left">Élève</th>
-                <th className="p-3 text-left">Parent</th>
-                <th className="p-3 text-left">Niveau</th>
-                <th className="p-3 text-left">Date</th>
-                <th className="p-3 text-left">Actions</th>
+                <th className="p-3 text-left">{t('colStudent')}</th>
+                <th className="p-3 text-left">{t('colParent')}</th>
+                <th className="p-3 text-left">{t('colLevel')}</th>
+                <th className="p-3 text-left">{t('colDate')}</th>
+                <th className="p-3 text-left">{t('colActions')}</th>
               </tr>
             </thead>
             <tbody>
@@ -387,24 +346,24 @@ export default async function AdminDemandesInscriptionPage({
                     {niveauxMap.get(d.niveauDemande) ?? d.niveauDemande}
                   </td>
                   <td className="p-3 text-gray-500">
-                    {d.createdAt.toLocaleDateString('fr-FR')}
+                    {format.dateTime(new Date(d.createdAt), { dateStyle: 'short' })}
                   </td>
                   <td className="p-3">
                     <div className="flex gap-2 items-start">
                       <form action={approuver.bind(null, d.id)}>
                         <button className="bg-green-600 text-white px-3 py-1 rounded text-xs hover:bg-green-700">
-                          ✅ Approuver
+                          ✅ {t('approve')}
                         </button>
                       </form>
                       <form action={rejeter} className="flex gap-1 items-center">
                         <input type="hidden" name="id" value={d.id} />
                         <input
                           name="motif"
-                          placeholder="Motif..."
+                          placeholder={t('reasonPlaceholder')}
                           className="border rounded px-2 py-1 text-xs w-24"
                         />
                         <button className="bg-red-600 text-white px-3 py-1 rounded text-xs hover:bg-red-700">
-                          ❌ Rejeter
+                          ❌ {t('reject')}
                         </button>
                       </form>
                     </div>

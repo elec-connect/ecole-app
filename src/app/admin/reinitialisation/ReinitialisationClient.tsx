@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useEffect } from 'react';
+import { useTranslations } from 'next-intl';
 import { reinitialiserAnneeScolaire } from './actions';
 
 interface Props {
@@ -9,16 +10,16 @@ interface Props {
 }
 
 export function ReinitialisationClient({ anneesDisponibles, anneeCourante }: Props) {
+  const t = useTranslations('AdminReinitialisation');
+
   const [anneeSelectionnee, setAnneeSelectionnee] = useState(anneeCourante);
   const [loading, setLoading] = useState(false);
   const [message, setMessage] = useState<{ type: 'success' | 'error'; texte: string } | null>(null);
   const [confirmation, setConfirmation] = useState('');
-  
-  // ⭐ États pour les statistiques dynamiques
+
   const [stats, setStats] = useState({ nbClasses: 0, nbInscriptions: 0, nbFrais: 0, nbTarifs: 0 });
   const [loadingStats, setLoadingStats] = useState(false);
 
-  // ⭐ Charger les stats à chaque changement d'année
   useEffect(() => {
     async function chargerStats() {
       setLoadingStats(true);
@@ -34,7 +35,7 @@ export function ReinitialisationClient({ anneesDisponibles, anneeCourante }: Pro
         setLoadingStats(false);
       }
     }
-    
+
     if (anneeSelectionnee) {
       chargerStats();
     }
@@ -42,20 +43,16 @@ export function ReinitialisationClient({ anneesDisponibles, anneeCourante }: Pro
 
   async function handleClick() {
     if (!anneeSelectionnee) {
-      setMessage({ type: 'error', texte: 'Veuillez sélectionner une année.' });
+      setMessage({ type: 'error', texte: t('errorSelectYear') });
       return;
     }
 
-    if (
-      !confirm(
-        `⚠️ ATTENTION : Cette action va archiver puis SUPPRIMER toutes les données de l'année ${anneeSelectionnee}.\n\nVoulez-vous vraiment continuer ?`
-      )
-    ) {
+    if (!confirm(t('confirmFirst', { year: anneeSelectionnee }))) {
       return;
     }
 
     if (confirmation.trim().toUpperCase() !== 'REINITIALISER') {
-      setMessage({ type: 'error', texte: 'Veuillez taper "REINITIALISER" dans le champ pour confirmer.' });
+      setMessage({ type: 'error', texte: t('errorConfirmText') });
       return;
     }
 
@@ -68,19 +65,16 @@ export function ReinitialisationClient({ anneesDisponibles, anneeCourante }: Pro
     if (result.succes) {
       setMessage({ type: 'success', texte: result.succes });
       setConfirmation('');
-      // Recharger les stats pour voir les 0
       setStats({ nbClasses: 0, nbInscriptions: 0, nbFrais: 0, nbTarifs: 0 });
     } else {
-      setMessage({ type: 'error', texte: result.erreur ?? 'Erreur inconnue' });
+      setMessage({ type: 'error', texte: result.erreur ?? t('errorUnknown') });
     }
   }
 
   return (
     <div className="space-y-4 border-t pt-4 mt-4">
       <div>
-        <label className="block text-sm font-medium text-gray-700 mb-1">
-          Sélectionner l&apos;année scolaire à réinitialiser
-        </label>
+        <label className="block text-sm font-medium text-gray-700 mb-1">{t('selectYearLabel')}</label>
         <select
           value={anneeSelectionnee}
           onChange={(e) => setAnneeSelectionnee(e.target.value)}
@@ -89,30 +83,30 @@ export function ReinitialisationClient({ anneesDisponibles, anneeCourante }: Pro
         >
           {anneesDisponibles.map((annee) => (
             <option key={annee} value={annee}>
-              {annee} {annee === anneeCourante ? '(en cours)' : ''}
+              {annee} {annee === anneeCourante ? t('currentYearSuffix') : ''}
             </option>
           ))}
         </select>
       </div>
 
-      {/* ⭐ Affichage dynamique des stats */}
       <div className={`bg-gray-50 p-3 rounded-lg text-xs text-gray-600 transition-opacity ${loadingStats ? 'opacity-50' : 'opacity-100'}`}>
-        <p className="font-semibold mb-1">Données impactées pour {anneeSelectionnee} :</p>
+        <p className="font-semibold mb-1">{t('impactedData', { year: anneeSelectionnee })}</p>
         {loadingStats ? (
-          <p>Chargement...</p>
+          <p>{t('loading')}</p>
         ) : (
           <ul className="list-disc list-inside">
-            <li>{stats.nbClasses} classe(s)</li>
-            <li>{stats.nbInscriptions} inscription(s)</li>
-            <li>{stats.nbFrais} dossier(s) de frais</li>
-            <li>{stats.nbTarifs} tarif(s) professeur</li>
+            <li>{t('statClasses', { count: stats.nbClasses })}</li>
+            <li>{t('statInscriptions', { count: stats.nbInscriptions })}</li>
+            <li>{t('statFrais', { count: stats.nbFrais })}</li>
+            <li>{t('statTarifs', { count: stats.nbTarifs })}</li>
           </ul>
         )}
       </div>
 
       <div>
         <label className="block text-sm font-medium text-gray-700 mb-1">
-          Tapez <code className="bg-gray-100 px-2 py-0.5 rounded font-mono">REINITIALISER</code> pour confirmer
+          {t('typeToConfirm')}{' '}
+          <code className="bg-gray-100 px-2 py-0.5 rounded font-mono">REINITIALISER</code>
         </label>
         <input
           type="text"
@@ -130,7 +124,7 @@ export function ReinitialisationClient({ anneesDisponibles, anneeCourante }: Pro
         disabled={loading || confirmation.trim().toUpperCase() !== 'REINITIALISER'}
         className="w-full bg-red-600 text-white px-6 py-3 rounded-lg font-bold hover:bg-red-700 disabled:opacity-50 disabled:cursor-not-allowed transition"
       >
-        {loading ? '⏳ Traitement en cours...' : `🗑️ Réinitialiser l'année ${anneeSelectionnee}`}
+        {loading ? t('processing') : t('resetButton', { year: anneeSelectionnee })}
       </button>
 
       {message && (

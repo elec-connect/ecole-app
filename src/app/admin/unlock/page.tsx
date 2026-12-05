@@ -2,8 +2,10 @@
 
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
+import { useTranslations } from 'next-intl';
 
 export default function UnlockConfigPage() {
+  const t = useTranslations('AdminUnlock');
   const router = useRouter();
   const [password, setPassword] = useState('');
   const [erreur, setErreur] = useState('');
@@ -24,7 +26,7 @@ export default function UnlockConfigPage() {
     setLoading(false);
 
     if (!res.ok) {
-      setErreur(data.erreur ?? 'Erreur');
+      setErreur(data.erreur ?? t('errorGeneric'));
       return;
     }
 
@@ -40,10 +42,8 @@ export default function UnlockConfigPage() {
       >
         <div className="text-center">
           <div className="text-4xl mb-2">🔒</div>
-          <h1 className="text-2xl font-bold text-gray-900">Accès protégé</h1>
-          <p className="text-sm text-gray-500 mt-1">
-            La configuration nécessite un mot de passe supplémentaire.
-          </p>
+          <h1 className="text-2xl font-bold text-gray-900">{t('title')}</h1>
+          <p className="text-sm text-gray-500 mt-1">{t('subtitle')}</p>
         </div>
 
         {erreur && (
@@ -54,7 +54,7 @@ export default function UnlockConfigPage() {
 
         <div>
           <label className="block text-sm font-medium text-gray-700 mb-1">
-            Mot de passe de configuration
+            {t('passwordLabel')}
           </label>
           <input
             type="password"
@@ -71,12 +71,10 @@ export default function UnlockConfigPage() {
           disabled={loading}
           className="w-full bg-blue-600 text-white py-2.5 rounded-lg font-medium hover:bg-blue-700 disabled:opacity-50 transition"
         >
-          {loading ? 'Vérification...' : 'Déverrouiller'}
+          {loading ? t('checking') : t('unlockButton')}
         </button>
 
-        <p className="text-xs text-gray-400 text-center">
-          Accès valide pendant 1 heure.
-        </p>
+        <p className="text-xs text-gray-400 text-center">{t('sessionHint')}</p>
       </form>
     </div>
   );

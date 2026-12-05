@@ -41,7 +41,7 @@ export default function SallesPage() {
     setMatieres(await rm.json());
   }
 
-  useEffect(() => { charger(); }, []);
+  useEffect(() => { charger(); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, []);
 
   function toggleMatiere(id: string) {
     setForm((f) => ({
@@ -115,7 +115,7 @@ export default function SallesPage() {
       <div>
         <h1 className="text-2xl font-bold text-gray-900">{t('title')}</h1>
         <p className="text-gray-500 mt-1">
-          {salles.length} {t('roomsCount')} · {t('subtitle')}
+          {t('countRooms', { count: salles.length })} · {t('subtitle')}
         </p>
       </div>
 
@@ -145,7 +145,7 @@ export default function SallesPage() {
                 className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm"
               >
                 <option value="">— {t('none')} —</option>
-                {TYPES.map((t) => <option key={t} value={t}>{t}</option>)}
+                {TYPES.map((ty) => <option key={ty} value={ty}>{ty}</option>)}
               </select>
             </div>
 
@@ -166,7 +166,7 @@ export default function SallesPage() {
               <input
                 value={form.batiment}
                 onChange={(e) => setForm({ ...form, batiment: e.target.value })}
-                placeholder="Bâtiment A"
+                placeholder={t('buildingPlaceholder')}
                 className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm"
               />
             </div>
@@ -176,9 +176,7 @@ export default function SallesPage() {
             <h3 className="text-sm font-semibold text-blue-900 mb-1">
               📚 {t('compatibleSubjects')} ({form.matiereIds.length})
             </h3>
-            <p className="text-xs text-blue-700 mb-3">
-              {t('compatibleSubjectsHint')}
-            </p>
+            <p className="text-xs text-blue-700 mb-3">{t('compatibleSubjectsHint')}</p>
             {matieres.length === 0 ? (
               <p className="text-xs text-blue-700">{t('noSubjects')}</p>
             ) : (
@@ -188,17 +186,9 @@ export default function SallesPage() {
                   return (
                     <label
                       key={m.id}
-                      className={
-                        'flex items-center gap-2 px-3 py-2 rounded-lg cursor-pointer transition text-sm ' +
-                        (selected ? 'bg-blue-600 text-white' : 'bg-white text-gray-700 hover:bg-blue-100')
-                      }
+                      className={'flex items-center gap-2 px-3 py-2 rounded-lg cursor-pointer transition text-sm ' + (selected ? 'bg-blue-600 text-white' : 'bg-white text-gray-700 hover:bg-blue-100')}
                     >
-                      <input
-                        type="checkbox"
-                        checked={selected}
-                        onChange={() => toggleMatiere(m.id)}
-                        className="rounded"
-                      />
+                      <input type="checkbox" checked={selected} onChange={() => toggleMatiere(m.id)} className="rounded" />
                       <span className="font-medium">{m.nom}</span>
                     </label>
                   );

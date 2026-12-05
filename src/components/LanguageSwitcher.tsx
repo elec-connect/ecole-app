@@ -1,17 +1,38 @@
 'use client';
 
+import { useLocale, useTranslations } from 'next-intl';
+
 export default function LanguageSwitcher() {
+  const currentLocale = useLocale();
+  const t = useTranslations('LanguageSwitcher');
+
   const changeLanguage = (newLocale: string) => {
-    // On écrit le cookie pour 1 an
     document.cookie = `NEXT_LOCALE=${newLocale}; path=/; max-age=31536000`;
     window.location.reload();
   };
 
+  const langs = [
+    { code: 'fr', label: 'FR' },
+    { code: 'en', label: 'EN' },
+    { code: 'ar', label: 'AR' },
+  ];
+
   return (
-    <div className="flex gap-2">
-      <button onClick={() => changeLanguage('fr')} className="px-3 py-1 border rounded hover:bg-gray-100">FR</button>
-      <button onClick={() => changeLanguage('en')} className="px-3 py-1 border rounded hover:bg-gray-100">EN</button>
-      <button onClick={() => changeLanguage('ar')} className="px-3 py-1 border rounded hover:bg-gray-100">AR</button>
+    <div className="flex gap-2" role="group" aria-label={t('label')}>
+      {langs.map(({ code, label }) => (
+        <button
+          key={code}
+          onClick={() => changeLanguage(code)}
+          className={
+            'px-3 py-1 border rounded hover:bg-gray-100 transition ' +
+            (currentLocale === code ? 'bg-gray-100 font-semibold' : '')
+          }
+          aria-pressed={currentLocale === code}
+          title={t(`lang_${code}`)}
+        >
+          {label}
+        </button>
+      ))}
     </div>
   );
 }
