@@ -13,6 +13,7 @@ type ConfigForm = {
   configPassword: string;
   resendApiKey: string;
   emailFrom: string;
+  devise: string;
 };
 
 const initial: ConfigForm = {
@@ -25,7 +26,11 @@ const initial: ConfigForm = {
   configPassword: '',
   resendApiKey: '',
   emailFrom: '',
+  devise: 'DT',
 };
+
+// Raccourcis visuels (l'utilisateur peut aussi taper librement)
+const DEVISES_COURANTES = ['DT', '€', '$', '£', 'SAR', 'AED', 'MAD', 'CHF', '₹', 'د.ت'];
 
 export default function ConfigurationPage() {
   const t = useTranslations('AdminConfiguration');
@@ -63,6 +68,7 @@ export default function ConfigurationPage() {
           anneeScolaireCourante: data.anneeScolaireCourante ?? initial.anneeScolaireCourante,
           logoUrl: data.logoUrl ?? '',
           emailFrom: data.emailFrom ?? '',
+          devise: data.devise ?? initial.devise,
           databaseUrl: '',
           jwtSecret: '',
           cronSecret: '',
@@ -83,11 +89,15 @@ export default function ConfigurationPage() {
     setSaving(true);
     setMessage('');
 
+    // Sécurité : on limite la devise à 10 caractères
+    const devisePropre = form.devise.trim().slice(0, 10) || 'DT';
+
     const payload: Record<string, string> = {
       appName: form.appName,
       anneeScolaireCourante: form.anneeScolaireCourante,
       logoUrl: form.logoUrl,
       emailFrom: form.emailFrom,
+      devise: devisePropre,
     };
     if (form.databaseUrl.trim()) payload.databaseUrl = form.databaseUrl.trim();
     if (form.jwtSecret.trim()) payload.jwtSecret = form.jwtSecret.trim();
@@ -106,6 +116,7 @@ export default function ConfigurationPage() {
       setMessage('✅ ' + t('saved'));
       setForm((f) => ({
         ...f,
+        devise: devisePropre,
         databaseUrl: '',
         jwtSecret: '',
         cronSecret: '',
@@ -258,6 +269,60 @@ export default function ConfigurationPage() {
                   🗑️ {t('deleteLogo')}
                 </button>
               )}
+            </div>
+          </div>
+        </div>
+
+        {/* Général (avec devise libre) */}
+        <div className="bg-white p-6 rounded-xl shadow-sm border border-gray-100 space-y-3">
+          <h2 className="font-semibold text-lg">🏫 {t('generalSection')}</h2>
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+            <div>
+              <label className="block text-sm text-gray-600 mb-1">{t('appNameLabel')}</label>
+              <input
+                value={form.appName}
+                onChange={(e) => update('appName', e.target.value)}
+                className="w-full border border-gray-300 rounded px-3 py-2"
+              />
+            </div>
+            <div>
+              <label className="block text-sm text-gray-600 mb-1">{t('schoolYearLabel')}</label>
+              <input
+                value={form.anneeScolaireCourante}
+                onChange={(e) => update('anneeScolaireCourante', e.target.value)}
+                className="w-full border border-gray-300 rounded px-3 py-2"
+              />
+            </div>
+            {/* ⭐ Devise libre */}
+            <div>
+              <label className="block text-sm text-gray-600 mb-1">{t('currencyLabel')}</label>
+              <input
+                type="text"
+                value={form.devise}
+                onChange={(e) => update('devise', e.target.value)}
+                placeholder={t('currencyPlaceholder')}
+                maxLength={10}
+                className="w-full border border-gray-300 rounded px-3 py-2 font-medium"
+              />
+              <p className="text-xs text-gray-500 mt-1">{t('currencyHint')}</p>
+              {/* Raccourcis visuels (facultatifs) */}
+              <div className="flex flex-wrap gap-1 mt-2">
+                {DEVISES_COURANTES.map((sym) => (
+                  <button
+                    key={sym}
+                    type="button"
+                    onClick={() => update('devise', sym)}
+                    className={
+                      'px-2 py-0.5 text-xs rounded border transition ' +
+                      (form.devise === sym
+                        ? 'bg-blue-600 text-white border-blue-600'
+                        : 'bg-gray-50 text-gray-700 border-gray-200 hover:bg-gray-100')
+                    }
+                  >
+                    {sym}
+                  </button>
+                ))}
+              </div>
             </div>
           </div>
         </div>
@@ -450,29 +515,6 @@ export default function ConfigurationPage() {
           >
             🔗 {t('vercelCronLink')} →
           </a>
-        </div>
-
-        {/* Général */}
-        <div className="bg-white p-6 rounded-xl shadow-sm border border-gray-100 space-y-3">
-          <h2 className="font-semibold text-lg">🏫 {t('generalSection')}</h2>
-          <div className="grid grid-cols-2 gap-3">
-            <div>
-              <label className="block text-sm text-gray-600 mb-1">{t('appNameLabel')}</label>
-              <input
-                value={form.appName}
-                onChange={(e) => update('appName', e.target.value)}
-                className="w-full border border-gray-300 rounded px-3 py-2"
-              />
-            </div>
-            <div>
-              <label className="block text-sm text-gray-600 mb-1">{t('schoolYearLabel')}</label>
-              <input
-                value={form.anneeScolaireCourante}
-                onChange={(e) => update('anneeScolaireCourante', e.target.value)}
-                className="w-full border border-gray-300 rounded px-3 py-2"
-              />
-            </div>
-          </div>
         </div>
 
         {message && (

@@ -3,11 +3,13 @@ import { getSession } from '@/lib/auth';
 import { getConfig } from '@/lib/config';
 import { redirect } from 'next/navigation';
 import { revalidatePath } from 'next/cache';
+import { getTranslations } from 'next-intl/server';
 
 export const dynamic = 'force-dynamic';
 
 async function creerFrais(formData: FormData) {
   'use server';
+  const t = await getTranslations('AdminComptaFrais');
   const session = await getSession();
   if (!session || (session.role !== 'ADMIN' && session.role !== 'SUPER_ADMIN')) {
     redirect('/login');
@@ -23,9 +25,8 @@ async function creerFrais(formData: FormData) {
   const config = await getConfig();
   const anneeScolaire = config.anneeScolaireCourante;
 
-  // ⭐ Vérification : l'année scolaire doit exister
   if (!anneeScolaire) {
-    throw new Error('Année scolaire non configurée. Allez dans /admin/configuration pour la définir.');
+    throw new Error(t('errorMissingYear'));
   }
 
   await db.fraisScolarite.upsert({
@@ -33,7 +34,7 @@ async function creerFrais(formData: FormData) {
     update: { montantMensuel, description: description || null },
     create: {
       eleveId,
-      anneeScolaire,  // maintenant garanti string
+      anneeScolaire,
       montantMensuel,
       description: description || null,
     },
@@ -48,6 +49,7 @@ export default async function FraisPage({
 }: {
   searchParams: Promise<{ eleveId?: string }>;
 }) {
+  const t = await getTranslations('AdminComptaFrais');
   const params = await searchParams;
   const session = await getSession();
   if (!session || (session.role !== 'ADMIN' && session.role !== 'SUPER_ADMIN')) {
@@ -71,31 +73,31 @@ export default async function FraisPage({
 
   return (
     <div className="max-w-2xl mx-auto space-y-6">
-      <h1 className="text-2xl font-bold">⚙️ Frais mensuels — {config.anneeScolaireCourante}</h1>
+      <h1 className="text-2xl font-bold">⚙️ {t('title', { year: config.anneeScolaireCourante ?? '' })}</h1>
 
       <div className="bg-white p-6 rounded-xl shadow-sm border">
         <form action={creerFrais} className="space-y-3">
           <div>
-            <label className="block text-sm text-gray-600 mb-1">Élève</label>
+            <label className="block text-sm text-gray-600 mb-1">{t('studentLabel')}</label>
             <select name="eleveId" defaultValue={params.eleveId ?? ''} required className="w-full border rounded-lg px-3 py-2 text-sm">
-              <option value="">Sélectionner un élève</option>
+              <option value="">{t('selectStudent')}</option>
               {eleves.map((e) => (
                 <option key={e.id} value={e.id}>
-                  {e.prenom} {e.nom} {elevesAvecFrais.has(e.id) ? '(déjà défini)' : ''}
+                  {e.prenom} {e.nom} {elevesAvecFrais.has(e.id) ? t('alreadyDefined') : ''}
                 </option>
               ))}
             </select>
           </div>
           <div>
-            <label className="block text-sm text-gray-600 mb-1">Montant mensuel (DT)</label>
+            <label className="block text-sm text-gray-600 mb-1">{t('monthlyAmountLabel')}</label>
             <input name="montantMensuel" type="number" step="0.01" min="0.01" required className="w-full border rounded-lg px-3 py-2 text-sm" />
           </div>
           <div>
-            <label className="block text-sm text-gray-600 mb-1">Description (optionnel)</label>
-            <input name="description" placeholder="Frais mensuels" className="w-full border rounded-lg px-3 py-2 text-sm" />
+            <label className="block text-sm text-gray-600 mb-1">{t('descriptionLabel')}</label>
+            <input name="description" placeholder={t('descriptionPlaceholder')} className="w-full border rounded-lg px-3 py-2 text-sm" />
           </div>
           <button type="submit" className="bg-blue-600 text-white px-4 py-2 rounded-lg hover:bg-blue-700 text-sm">
-            Enregistrer
+            {t('save')}
           </button>
         </form>
       </div>

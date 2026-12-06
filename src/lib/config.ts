@@ -11,6 +11,7 @@ export type AppConfig = {
   configPassword?: string;
   resendApiKey?: string;
   emailFrom?: string;
+  devise?: string;
 };
 
 let cache: AppConfig | null = null;

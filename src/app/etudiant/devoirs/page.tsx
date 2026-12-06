@@ -2,16 +2,19 @@ import { getSession } from '@/lib/auth';
 import { getPrismaDynamic } from '@/lib/prisma-dynamic';
 import { redirect } from 'next/navigation';
 import Link from 'next/link';
+import { getTranslations, getFormatter } from 'next-intl/server';
 
-export const dynamic = 'force-dynamic'; // ⭐ Force la lecture fraîche
+export const dynamic = 'force-dynamic';
 
 export default async function EtudiantDevoirsPage() {
+  const t = await getTranslations('EtudiantDevoirs');
+  const format = await getFormatter();
+
   const session = await getSession();
   if (!session || session.role !== 'ETUDIANT') redirect('/login');
 
   const db = await getPrismaDynamic();
 
-  // 1. Récupérer la classe actuelle de l'élève
   const inscription = await db.inscription.findFirst({
     where: { etudiantId: session.id },
     orderBy: { anneeScolaire: 'desc' },
@@ -21,20 +24,17 @@ export default async function EtudiantDevoirsPage() {
   if (!inscription) {
     return (
       <div className="max-w-4xl mx-auto space-y-6">
-        <h1 className="text-2xl font-bold text-gray-900">📚 Mes devoirs</h1>
+        <h1 className="text-2xl font-bold text-gray-900">📚 {t('title')}</h1>
         <div className="bg-amber-50 border border-amber-200 text-amber-800 p-4 rounded-lg text-sm">
-          Vous n'êtes inscrit dans aucune classe pour le moment. Contactez l'administration.
+          {t('notInClass')}
         </div>
       </div>
     );
   }
 
-  // 2. Récupérer les devoirs des cours de cette classe
   const devoirs = await db.devoir.findMany({
     where: {
-      cours: {
-        classeId: inscription.classeId,
-      },
+      cours: { classeId: inscription.classeId },
     },
     include: {
       cours: {
@@ -44,7 +44,7 @@ export default async function EtudiantDevoirsPage() {
         },
       },
     },
-    orderBy: { deadline: 'asc' }, // Les plus proches en premier
+    orderBy: { deadline: 'asc' },
   });
 
   const maintenant = new Date();
@@ -52,7 +52,7 @@ export default async function EtudiantDevoirsPage() {
   const aVenir = devoirs.filter((d) => new Date(d.deadline) >= maintenant);
 
   function formatDate(d: Date | string) {
-    return new Date(d).toLocaleDateString('fr-FR', {
+    return format.dateTime(new Date(d), {
       weekday: 'long',
       day: 'numeric',
       month: 'long',
@@ -62,25 +62,24 @@ export default async function EtudiantDevoirsPage() {
 
   function joursRestants(d: Date | string) {
     const diff = Math.ceil((new Date(d).getTime() - maintenant.getTime()) / (1000 * 60 * 60 * 24));
-    if (diff < 0) return `En retard de ${Math.abs(diff)} jour(s)`;
-    if (diff === 0) return "Aujourd'hui";
-    if (diff === 1) return 'Demain';
-    return `Dans ${diff} jours`;
+    if (diff < 0) return t('lateBy', { count: Math.abs(diff) });
+    if (diff === 0) return t('today');
+    if (diff === 1) return t('tomorrow');
+    return t('inDays', { count: diff });
   }
 
   return (
     <div className="max-w-4xl mx-auto space-y-6">
       <div>
-        <h1 className="text-2xl font-bold text-gray-900">📚 Mes devoirs</h1>
+        <h1 className="text-2xl font-bold text-gray-900">📚 {t('title')}</h1>
         <p className="text-gray-500 mt-1">
-          Classe : <strong>{inscription.classe.nom}</strong> · {devoirs.length} devoir(s) au total
+          {t('classInfo', { classe: inscription.classe.nom, count: devoirs.length })}
         </p>
       </div>
 
-      {/* Devoirs à venir */}
       {aVenir.length > 0 && (
         <div className="space-y-3">
-          <h2 className="text-lg font-semibold text-gray-900">📅 À rendre</h2>
+          <h2 className="text-lg font-semibold text-gray-900">📅 {t('toSubmit')}</h2>
           {aVenir.map((d) => (
             <div key={d.id} className="bg-white rounded-xl shadow-sm border border-gray-100 p-5">
               <div className="flex items-start justify-between gap-4">
@@ -90,7 +89,7 @@ export default async function EtudiantDevoirsPage() {
                       {d.cours.matiere.nom}
                     </span>
                     <span className="text-xs text-gray-400">
-                      Coef. {d.cours.matiere.coefficient}
+                      {t('coefShort', { value: d.cours.matiere.coefficient })}
                     </span>
                   </div>
                   <h3 className="font-bold text-gray-900 text-lg">{d.titre}</h3>
@@ -102,7 +101,7 @@ export default async function EtudiantDevoirsPage() {
                   </p>
                 </div>
                 <div className="text-right shrink-0">
-                  <p className="text-xs text-gray-500">Échéance</p>
+                  <p className="text-xs text-gray-500">{t('deadlineLabel')}</p>
                   <p className="font-semibold text-gray-900 text-sm">{formatDate(d.deadline)}</p>
                   <span className="inline-block mt-2 text-xs font-medium bg-green-100 text-green-700 px-2 py-1 rounded">
                     {joursRestants(d.deadline)}
@@ -116,7 +115,7 @@ export default async function EtudiantDevoirsPage() {
                   rel="noopener noreferrer"
                   className="inline-block mt-3 text-xs text-blue-600 hover:underline"
                 >
-                  📎 Fichier joint
+                  📎 {t('attachedFile')}
                 </a>
               )}
             </div>
@@ -124,10 +123,9 @@ export default async function EtudiantDevoirsPage() {
         </div>
       )}
 
-      {/* Devoirs en retard */}
       {enRetard.length > 0 && (
         <div className="space-y-3">
-          <h2 className="text-lg font-semibold text-red-700">⚠️ En retard</h2>
+          <h2 className="text-lg font-semibold text-red-700">⚠️ {t('overdue')}</h2>
           {enRetard.map((d) => (
             <div key={d.id} className="bg-red-50 rounded-xl border border-red-200 p-5">
               <div className="flex items-start justify-between gap-4">
@@ -143,7 +141,7 @@ export default async function EtudiantDevoirsPage() {
                   )}
                 </div>
                 <div className="text-right shrink-0">
-                  <p className="text-xs text-gray-500">Échéance dépassée</p>
+                  <p className="text-xs text-gray-500">{t('deadlinePassed')}</p>
                   <p className="font-semibold text-red-700 text-sm">{formatDate(d.deadline)}</p>
                   <span className="inline-block mt-2 text-xs font-medium bg-red-200 text-red-800 px-2 py-1 rounded">
                     {joursRestants(d.deadline)}
@@ -158,10 +156,8 @@ export default async function EtudiantDevoirsPage() {
       {devoirs.length === 0 && (
         <div className="bg-white rounded-xl shadow-sm border border-gray-100 p-8 text-center">
           <p className="text-4xl mb-2">📚</p>
-          <p className="text-gray-500">Aucun devoir pour le moment.</p>
-          <p className="text-xs text-gray-400 mt-1">
-            Les devoirs donnés par vos professeurs apparaîtront ici.
-          </p>
+          <p className="text-gray-500">{t('noHomework')}</p>
+          <p className="text-xs text-gray-400 mt-1">{t('noHomeworkHint')}</p>
         </div>
       )}
     </div>

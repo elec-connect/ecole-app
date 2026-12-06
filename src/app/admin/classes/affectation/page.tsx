@@ -2,8 +2,11 @@
 
 import { useState, useEffect } from 'react';
 import Link from 'next/link';
+import { useTranslations } from 'next-intl';
 
 export default function AffectationPage() {
+  const t = useTranslations('AdminAffectation');
+
   const [classes, setClasses] = useState<any[]>([]);
   const [eleves, setEleves] = useState<any[]>([]);
   const [classeSourceId, setClasseSourceId] = useState('');
@@ -18,7 +21,6 @@ export default function AffectationPage() {
       .then((data) => setClasses(Array.isArray(data) ? data : []));
   }, []);
 
-  // Charger les élèves de la classe source
   useEffect(() => {
     if (!classeSourceId) {
       setEleves([]);
@@ -50,15 +52,15 @@ export default function AffectationPage() {
 
   async function transferer() {
     if (selection.length === 0) {
-      setMessage('❌ Sélectionnez au moins un élève.');
+      setMessage('❌ ' + t('errorSelectStudent'));
       return;
     }
     if (!classeDestinationId) {
-      setMessage('❌ Sélectionnez une classe de destination.');
+      setMessage('❌ ' + t('errorSelectDestination'));
       return;
     }
     if (classeSourceId === classeDestinationId) {
-      setMessage('❌ La classe source et la destination doivent être différentes.');
+      setMessage('❌ ' + t('errorSameClass'));
       return;
     }
 
@@ -82,16 +84,15 @@ export default function AffectationPage() {
       const data = await res.json();
 
       if (res.ok) {
-        setMessage(`✅ ${data.message}`);
-        // Recharger les élèves de la source
+        setMessage('✅ ' + data.message);
         const r = await fetch(`/api/classes/${classeSourceId}/eleves`);
         if (r.ok) setEleves(await r.json());
         setSelection([]);
       } else {
-        setMessage(`❌ ${data.erreur || 'Erreur lors du transfert'}`);
+        setMessage('❌ ' + (data.erreur || t('errorTransfer')));
       }
     } catch (e) {
-      setMessage('❌ Erreur réseau');
+      setMessage('❌ ' + t('errorNetwork'));
     } finally {
       setLoading(false);
     }
@@ -102,14 +103,12 @@ export default function AffectationPage() {
   return (
     <div className="max-w-5xl mx-auto space-y-6">
       <Link href="/admin/classes" className="text-sm text-blue-600 hover:underline">
-        ← Retour aux classes
+        ← {t('backToClasses')}
       </Link>
 
       <div>
-        <h1 className="text-2xl font-bold text-gray-900">🔀 Changer un élève de classe</h1>
-        <p className="text-gray-500 mt-1">
-          Sélectionnez une classe source, cochez les élèves à transférer, puis choisissez la classe de destination.
-        </p>
+        <h1 className="text-2xl font-bold text-gray-900">🔀 {t('title')}</h1>
+        <p className="text-gray-500 mt-1">{t('subtitle')}</p>
       </div>
 
       {message && (
@@ -118,21 +117,20 @@ export default function AffectationPage() {
         </div>
       )}
 
-      {/* Sélection source / destination */}
       <div className="bg-white p-6 rounded-xl shadow-sm border border-gray-100 grid grid-cols-1 md:grid-cols-2 gap-4">
         <div>
           <label className="block text-sm font-medium text-gray-700 mb-1">
-            1. Classe source (actuelle)
+            {t('sourceClassLabel')}
           </label>
           <select
             value={classeSourceId}
             onChange={(e) => setClasseSourceId(e.target.value)}
             className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm"
           >
-            <option value="">— Sélectionner —</option>
+            <option value="">{t('select')}</option>
             {classes.map((c) => (
               <option key={c.id} value={c.id}>
-                {c.nom} ({c._count?.inscriptions || 0} élèves)
+                {c.nom} ({t('studentsCount', { count: c._count?.inscriptions || 0 })})
               </option>
             ))}
           </select>
@@ -140,53 +138,52 @@ export default function AffectationPage() {
 
         <div>
           <label className="block text-sm font-medium text-gray-700 mb-1">
-            2. Classe de destination (nouvelle)
+            {t('destinationClassLabel')}
           </label>
           <select
             value={classeDestinationId}
             onChange={(e) => setClasseDestinationId(e.target.value)}
             className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm"
           >
-            <option value="">— Sélectionner —</option>
+            <option value="">{t('select')}</option>
             {classes
               .filter((c) => c.id !== classeSourceId)
               .map((c) => (
                 <option key={c.id} value={c.id}>
-                  {c.nom} ({c._count?.inscriptions || 0} élèves)
+                  {c.nom} ({t('studentsCount', { count: c._count?.inscriptions || 0 })})
                 </option>
               ))}
           </select>
         </div>
       </div>
 
-      {/* Liste des élèves */}
       {classeSourceId && (
         <div className="bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden">
           <div className="p-4 border-b border-gray-100 bg-gray-50 flex items-center justify-between">
             <h2 className="font-semibold text-gray-900">
-              Élèves de la classe ({eleves.length})
+              {t('classStudents', { count: eleves.length })}
             </h2>
             {eleves.length > 0 && (
               <button
                 onClick={toggleTout}
                 className="text-xs bg-gray-200 text-gray-700 px-3 py-1 rounded hover:bg-gray-300"
               >
-                {selection.length === eleves.length ? 'Tout désélectionner' : 'Tout sélectionner'}
+                {selection.length === eleves.length ? t('deselectAll') : t('selectAll')}
               </button>
             )}
           </div>
 
           {loading ? (
-            <p className="p-6 text-center text-gray-500">Chargement...</p>
+            <p className="p-6 text-center text-gray-500">{t('loading')}</p>
           ) : eleves.length === 0 ? (
-            <p className="p-6 text-center text-gray-500">Aucun élève dans cette classe.</p>
+            <p className="p-6 text-center text-gray-500">{t('noStudents')}</p>
           ) : (
             <table className="w-full text-sm">
               <thead className="bg-gray-50">
                 <tr>
                   <th className="p-3 w-10"></th>
-                  <th className="p-3 text-left">Élève</th>
-                  <th className="p-3 text-left">Email</th>
+                  <th className="p-3 text-left">{t('colStudent')}</th>
+                  <th className="p-3 text-left">{t('colEmail')}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-gray-100">
@@ -210,13 +207,12 @@ export default function AffectationPage() {
         </div>
       )}
 
-      {/* Bouton de transfert */}
       {classeSourceId && eleves.length > 0 && (
         <div className="bg-white p-6 rounded-xl shadow-sm border border-gray-100 flex items-center justify-between">
           <div className="text-sm text-gray-600">
-            <strong>{selection.length}</strong> élève(s) sélectionné(s)
+            {t('selectionInfo', { count: selection.length })}
             {classeDestination && (
-              <> → vers <strong className="text-blue-700">{classeDestination.nom}</strong></>
+              <> → {t('toDestination', { name: classeDestination.nom })}</>
             )}
           </div>
           <button
@@ -224,7 +220,7 @@ export default function AffectationPage() {
             disabled={loading || selection.length === 0 || !classeDestinationId}
             className="bg-blue-600 text-white px-6 py-2 rounded-lg hover:bg-blue-700 disabled:opacity-50 font-medium"
           >
-            {loading ? 'Transfert...' : '🔀 Transférer les élèves'}
+            {loading ? t('transferring') : '🔀 ' + t('transferButton')}
           </button>
         </div>
       )}

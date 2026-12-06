@@ -3,6 +3,7 @@
 import { useRouter, usePathname } from 'next/navigation';
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
+import LanguageSwitcher from '@/components/LanguageSwitcher';
 
 interface Props {
   nomUtilisateur?: string;
@@ -38,11 +39,16 @@ export function Header({ nomUtilisateur, role, homeHref, homeLabel, logoutLabel 
           </Link>
         )}
       </div>
+
       <div className="flex items-center gap-4">
+        {/* ⭐ Sélecteur de langue */}
+        <LanguageSwitcher />
+
         <div className="text-right">
           <p className="text-sm font-medium text-gray-900">{nomUtilisateur ?? t('userFallback')}</p>
           <p className="text-xs text-gray-500">{role}</p>
         </div>
+
         <button
           onClick={logout}
           className="px-3 py-1.5 text-sm bg-gray-200 text-gray-900 rounded-lg hover:bg-gray-300 transition"

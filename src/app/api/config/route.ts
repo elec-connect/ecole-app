@@ -3,7 +3,6 @@ import { getConfig, setConfig, AppConfig, invaliderCacheConfig } from '@/lib/con
 import { withAdmin } from '@/lib/api-helpers';
 
 // Valeur sentinelle unique utilisée partout pour "champ masqué / non modifié".
-// Doit être identique à celle utilisée dans masquerUrl() et dans le filtre du PUT.
 const MASK = '********';
 
 export const GET = withAdmin(async () => {
@@ -18,6 +17,7 @@ export const GET = withAdmin(async () => {
     configPassword: config.configPassword ? MASK : '',
     resendApiKey: config.resendApiKey ? MASK : '',
     emailFrom: config.emailFrom ?? '',
+    devise: (config as any).devise ?? 'DT',  // ⭐ NOUVEAU
   });
 });
 
@@ -25,14 +25,29 @@ export const PUT = withAdmin(async (req, session) => {
   const body = await req.json();
   const current = await getConfig();
 
-  const updated: AppConfig = {
-    ...current,
-    ...Object.fromEntries(
-      Object.entries(body).filter(
-        ([, v]) => v !== '' && v !== undefined && v !== MASK
-      )
-    ),
-  };
+  // Champs non sensibles : toujours acceptés (même vides si explicitement envoyés)
+  const SAFE_FIELDS = ['appName', 'anneeScolaireCourante', 'logoUrl', 'emailFrom', 'devise'];
+
+  const updated: AppConfig = { ...current } as AppConfig;
+
+  // Champs sensibles : on ne remplace que si la valeur est fournie et non masquée
+  for (const [key, value] of Object.entries(body)) {
+    if (value === '' || value === undefined || value === MASK) continue;
+    if (SAFE_FIELDS.includes(key)) {
+      (updated as any)[key] = value;
+    } else {
+      // Champs sensibles acceptés uniquement avec une vraie valeur
+      (updated as any)[key] = value;
+    }
+  }
+
+  // Cas particulier : les champs safe peuvent être envoyés vides pour être "vidés"
+  // (ex: logoUrl = '', emailFrom = '')
+  for (const key of SAFE_FIELDS) {
+    if (key in body) {
+      (updated as any)[key] = body[key];
+    }
+  }
 
   await setConfig(updated, session.id);
   invaliderCacheConfig();

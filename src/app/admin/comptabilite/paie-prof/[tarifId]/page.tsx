@@ -4,6 +4,8 @@ import { getConfig } from '@/lib/config';
 import { redirect } from 'next/navigation';
 import { revalidatePath } from 'next/cache';
 import Link from 'next/link';
+import { getTranslations, getFormatter } from 'next-intl/server';
+import { formatMontant } from '@/lib/currency';
 
 export const dynamic = 'force-dynamic';
 
@@ -13,17 +15,9 @@ const MOIS = [
   'MAI', 'JUIN', 'JUILLET', 'AOUT',
 ] as const;
 
-const MOIS_LABELS: Record<string, string> = {
-  SEPTEMBRE: 'Septembre', OCTOBRE: 'Octobre', NOVEMBRE: 'Novembre', DECEMBRE: 'Décembre',
-  JANVIER: 'Janvier', FEVRIER: 'Février', MARS: 'Mars', AVRIL: 'Avril',
-  MAI: 'Mai', JUIN: 'Juin', JUILLET: 'Juillet', AOUT: 'Août',
-};
-
-// Correspondance entre mois calendaire (0 = janvier) et mois scolaire
-// Scolaire : septembre = 0, octobre = 1, ..., août = 11
 function moisScolaireDepuisDate(date: Date): (typeof MOIS)[number] {
-  const moisCalendaire = date.getMonth(); // 0..11
-  const idx = (moisCalendaire + 4) % 12;   // sept(8) -> 0, ..., août(7) -> 11
+  const moisCalendaire = date.getMonth();
+  const idx = (moisCalendaire + 4) % 12;
   return MOIS[idx];
 }
 
@@ -75,6 +69,8 @@ export default async function PaieProfPage({
 }: {
   params: Promise<{ tarifId: string }>;
 }) {
+  const t = await getTranslations('AdminComptaPaieProf');
+  const format = await getFormatter();
   const { tarifId } = await params;
   const session = await getSession();
   if (!session || (session.role !== 'ADMIN' && session.role !== 'SUPER_ADMIN')) {
@@ -84,6 +80,7 @@ export default async function PaieProfPage({
   const db = await getPrismaDynamic();
   const config = await getConfig();
   const annee = config.anneeScolaireCourante;
+  const devise = (config as any).devise ?? 'DT';
   if (!annee) redirect('/admin/configuration');
 
   const tarif = await db.tarifProfesseur.findUnique({
@@ -96,13 +93,9 @@ export default async function PaieProfPage({
 
   if (!tarif) redirect('/admin/comptabilite');
 
-  // ============================================================
-  // Récupérer les séances CONFIRMÉES du prof pour l'année scolaire
-  // ============================================================
   const [anneeDebut, anneeFin] = annee.split('-').map((s) => parseInt(s, 10));
-  // Année scolaire : septembre anneeDebut → août anneeFin
-  const dateDebut = new Date(anneeDebut, 8, 1);  // 1er septembre
-  const dateFin   = new Date(anneeFin, 7, 31, 23, 59, 59); // 31 août
+  const dateDebut = new Date(anneeDebut, 8, 1);
+  const dateFin = new Date(anneeFin, 7, 31, 23, 59, 59);
 
   const seancesConfirmees = await db.seanceTravail.findMany({
     where: {
@@ -113,7 +106,6 @@ export default async function PaieProfPage({
     orderBy: { date: 'asc' },
   });
 
-  // Agrégation des heures validées par mois scolaire
   const heuresParMois: Record<string, number> = {};
   const nbSeancesParMois: Record<string, number> = {};
   for (const s of seancesConfirmees) {
@@ -122,10 +114,8 @@ export default async function PaieProfPage({
     nbSeancesParMois[mois] = (nbSeancesParMois[mois] ?? 0) + 1;
   }
 
-  // Map des paies existantes par mois
   const paiementsParMois = new Map(tarif.paiements.map((p) => [p.mois, p]));
 
-  // Totaux
   const totalPaye = tarif.paiements.reduce((s, p) => s + p.montant, 0);
   const totalHeuresPayees = tarif.paiements.reduce((s, p) => s + p.heuresTravaillees, 0);
 
@@ -137,10 +127,9 @@ export default async function PaieProfPage({
   return (
     <div className="max-w-4xl mx-auto space-y-6">
       <Link href="/admin/comptabilite" className="text-sm text-blue-600 hover:underline">
-        ← Retour à la comptabilité
+        ← {t('backToAccounting')}
       </Link>
 
-      {/* En-tête */}
       <div className="bg-white p-6 rounded-xl shadow-sm border">
         <h1 className="text-xl font-bold">
           {tarif.professeur.prenom} {tarif.professeur.nom}
@@ -148,19 +137,19 @@ export default async function PaieProfPage({
         <p className="text-sm text-gray-500">{tarif.professeur.email}</p>
         <div className="mt-4 grid grid-cols-2 md:grid-cols-4 gap-4 text-center">
           <div>
-            <p className="text-xs text-gray-500">Taux horaire</p>
-            <p className="text-lg font-bold">{tarif.tauxHoraire} DT</p>
+            <p className="text-xs text-gray-500">{t('hourlyRate')}</p>
+            <p className="text-lg font-bold">{formatMontant(tarif.tauxHoraire, devise)}</p>
           </div>
           <div>
-            <p className="text-xs text-gray-500">Heures payées</p>
+            <p className="text-xs text-gray-500">{t('hoursPaid')}</p>
             <p className="text-lg font-bold text-purple-600">{totalHeuresPayees} h</p>
           </div>
           <div>
-            <p className="text-xs text-gray-500">Total payé</p>
-            <p className="text-lg font-bold text-green-600">{totalPaye.toFixed(0)} DT</p>
+            <p className="text-xs text-gray-500">{t('totalPaid')}</p>
+            <p className="text-lg font-bold text-green-600">{formatMontant(totalPaye, devise)}</p>
           </div>
           <div>
-            <p className="text-xs text-gray-500">Heures à payer</p>
+            <p className="text-xs text-gray-500">{t('hoursToPay')}</p>
             <p className={`text-lg font-bold ${totalHeuresConfirmeesNonPayees > 0 ? 'text-amber-600' : 'text-gray-400'}`}>
               {totalHeuresConfirmeesNonPayees} h
             </p>
@@ -168,21 +157,15 @@ export default async function PaieProfPage({
         </div>
       </div>
 
-      {/* Rappel séances confirmées */}
       <div className="bg-blue-50 border border-blue-200 text-blue-800 p-4 rounded-lg text-sm">
-        💡 Les heures ci-dessous sont <strong>pré-remplies à partir des séances confirmées</strong> par
-        l&apos;administration. Vous pouvez les ajuster avant d&apos;enregistrer la paie.
+        💡 {t('infoHint')}
         {seancesConfirmees.length > 0 && (
-          <span>
-            {' '}
-            ({seancesConfirmees.length} séance(s) confirmée(s) cette année)
-          </span>
+          <span> {t('infoSessionsCount', { count: seancesConfirmees.length })}</span>
         )}
       </div>
 
-      {/* Grille des mois */}
       <div className="bg-white p-6 rounded-xl shadow-sm border">
-        <h2 className="font-semibold mb-3">📅 Paie mensuelle — {annee}</h2>
+        <h2 className="font-semibold mb-3">📅 {t('monthlyPayroll', { year: annee })}</h2>
         <div className="space-y-2">
           {MOIS.map((m) => {
             const paiement = paiementsParMois.get(m);
@@ -195,7 +178,7 @@ export default async function PaieProfPage({
                 <input type="hidden" name="tarifId" value={tarifId} />
                 <input type="hidden" name="mois" value={m} />
 
-                <span className="w-24 font-medium text-sm">{MOIS_LABELS[m]}</span>
+                <span className="w-24 font-medium text-sm">{t(`month_${m.toLowerCase()}`)}</span>
 
                 <input
                   name="heures"
@@ -203,17 +186,17 @@ export default async function PaieProfPage({
                   step="0.5"
                   min="0"
                   defaultValue={heuresAffichees || ''}
-                  placeholder="Heures"
+                  placeholder={t('hoursPlaceholder')}
                   className="w-24 border rounded px-2 py-1 text-sm"
                 />
 
-                <span className="text-sm text-gray-500 min-w-[120px]">
-                  × {tarif.tauxHoraire} DT = {(heuresAffichees * tarif.tauxHoraire).toFixed(2)} DT
+                <span className="text-sm text-gray-500 min-w-[160px]">
+                  × {formatMontant(tarif.tauxHoraire, devise)} = {formatMontant(heuresAffichees * tarif.tauxHoraire, devise)}
                 </span>
 
                 {nbSeances > 0 && (
                   <span className="text-xs text-blue-600 bg-blue-50 px-2 py-0.5 rounded">
-                    {nbSeances} séance{nbSeances > 1 ? 's' : ''} ({heuresConfirmees} h)
+                    {t('sessionsInfo', { count: nbSeances, hours: heuresConfirmees })}
                   </span>
                 )}
 
@@ -224,11 +207,11 @@ export default async function PaieProfPage({
                     defaultChecked={Boolean(paiement)}
                     className="w-4 h-4"
                   />
-                  Payer
+                  {t('pay')}
                 </label>
 
                 <button type="submit" className="bg-purple-600 text-white px-3 py-1 rounded text-xs hover:bg-purple-700">
-                  Enregistrer
+                  {t('save')}
                 </button>
 
                 {paiement && (
@@ -237,7 +220,7 @@ export default async function PaieProfPage({
                     target="_blank"
                     className="text-blue-600 hover:underline text-xs"
                   >
-                    📄 Reçu
+                    📄 {t('receipt')}
                   </Link>
                 )}
               </form>
@@ -246,23 +229,22 @@ export default async function PaieProfPage({
         </div>
       </div>
 
-      {/* Détail des séances confirmées */}
       {seancesConfirmees.length > 0 && (
         <div className="bg-white rounded-xl shadow-sm border overflow-hidden">
-          <h2 className="font-semibold p-4 border-b">🔍 Détail des séances confirmées</h2>
+          <h2 className="font-semibold p-4 border-b">🔍 {t('confirmedSessionsTitle')}</h2>
           <table className="w-full text-xs">
             <thead className="bg-gray-50">
               <tr>
-                <th className="p-2 text-left">Date</th>
-                <th className="p-2 text-left">Cours / Description</th>
-                <th className="p-2 text-center">Heures déclarées</th>
-                <th className="p-2 text-center">Heures validées</th>
+                <th className="p-2 text-left">{t('colDate')}</th>
+                <th className="p-2 text-left">{t('colDescription')}</th>
+                <th className="p-2 text-center">{t('colDeclaredHours')}</th>
+                <th className="p-2 text-center">{t('colValidatedHours')}</th>
               </tr>
             </thead>
             <tbody>
               {seancesConfirmees.map((s) => (
                 <tr key={s.id} className="border-t">
-                  <td className="p-2">{s.date.toLocaleDateString('fr-FR')}</td>
+                  <td className="p-2">{format.dateTime(new Date(s.date), { dateStyle: 'short' })}</td>
                   <td className="p-2">{s.description ?? '—'}</td>
                   <td className="p-2 text-center">{s.heuresDeclarees} h</td>
                   <td className="p-2 text-center font-medium text-green-700">

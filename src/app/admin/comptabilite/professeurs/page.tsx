@@ -3,6 +3,8 @@ import { getSession } from '@/lib/auth';
 import { getConfig } from '@/lib/config';
 import { redirect } from 'next/navigation';
 import Link from 'next/link';
+import { getTranslations } from 'next-intl/server';
+import { formatMontant } from '@/lib/currency';
 
 export const dynamic = 'force-dynamic';
 
@@ -12,13 +14,8 @@ const MOIS = [
   'MAI', 'JUIN', 'JUILLET', 'AOUT',
 ] as const;
 
-const MOIS_LABELS: Record<string, string> = {
-  SEPTEMBRE: 'Sep', OCTOBRE: 'Oct', NOVEMBRE: 'Nov', DECEMBRE: 'Déc',
-  JANVIER: 'Jan', FEVRIER: 'Fév', MARS: 'Mar', AVRIL: 'Avr',
-  MAI: 'Mai', JUIN: 'Juin', JUILLET: 'Juil', AOUT: 'Août',
-};
-
 export default async function ComptabiliteProfesseursPage() {
+  const t = await getTranslations('AdminComptaProfs');
   const session = await getSession();
   if (!session || (session.role !== 'ADMIN' && session.role !== 'SUPER_ADMIN')) {
     redirect('/login');
@@ -27,6 +24,7 @@ export default async function ComptabiliteProfesseursPage() {
   const db = await getPrismaDynamic();
   const config = await getConfig();
   const annee = config.anneeScolaireCourante;
+  const devise = (config as any).devise ?? 'DT';
   if (!annee) redirect('/admin/configuration');
 
   const professeurs = await db.user.findMany({
@@ -42,15 +40,15 @@ export default async function ComptabiliteProfesseursPage() {
   const tarifParProf = new Map(tarifs.map((t) => [t.professeurId, t]));
 
   const lignes = professeurs.map((p) => {
-    const t = tarifParProf.get(p.id);
-    const paiements = t?.paiements ?? [];
+    const tarif = tarifParProf.get(p.id);
+    const paiements = tarif?.paiements ?? [];
     const moisPayes = new Map(paiements.map((pay) => [pay.mois, pay]));
     const totalPaye = paiements.reduce((s, pay) => s + pay.montant, 0);
     const totalHeures = paiements.reduce((s, pay) => s + pay.heuresTravaillees, 0);
     return {
       prof: p,
-      tarifId: t?.id,
-      tauxHoraire: t?.tauxHoraire ?? 0,
+      tarifId: tarif?.id,
+      tauxHoraire: tarif?.tauxHoraire ?? 0,
       moisPayes,
       totalPaye,
       totalHeures,
@@ -63,51 +61,51 @@ export default async function ComptabiliteProfesseursPage() {
   return (
     <div className="space-y-6">
       <Link href="/admin/comptabilite" className="text-sm text-blue-600 hover:underline">
-        ← Retour à la comptabilité
+        ← {t('backToAccounting')}
       </Link>
 
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-2xl font-bold">👨‍🏫 Professeurs — paie mensuelle</h1>
-          <p className="text-sm text-gray-500">Année {annee}</p>
+          <h1 className="text-2xl font-bold">👨‍🏫 {t('title')}</h1>
+          <p className="text-sm text-gray-500">{t('schoolYear', { year: annee })}</p>
         </div>
         <Link
           href="/admin/comptabilite/tarifs-professeurs"
           className="bg-purple-600 text-white px-4 py-2 rounded-lg hover:bg-purple-700 text-sm"
         >
-          ⚙️ Gérer les taux horaires
+          ⚙️ {t('manageRates')}
         </Link>
       </div>
 
       <div className="grid grid-cols-3 gap-4">
         <div className="bg-white p-4 rounded-xl shadow-sm border">
-          <p className="text-xs text-gray-500">Professeurs actifs</p>
+          <p className="text-xs text-gray-500">{t('activeTeachers')}</p>
           <p className="text-2xl font-bold">{lignes.length}</p>
         </div>
         <div className="bg-white p-4 rounded-xl shadow-sm border">
-          <p className="text-xs text-gray-500">Taux définis</p>
+          <p className="text-xs text-gray-500">{t('ratesDefined')}</p>
           <p className="text-2xl font-bold text-green-600">{nbAvecTarif} / {lignes.length}</p>
         </div>
         <div className="bg-white p-4 rounded-xl shadow-sm border">
-          <p className="text-xs text-gray-500">Masse salariale payée</p>
-          <p className="text-2xl font-bold text-purple-700">{totalMasseSalariale.toFixed(0)} DT</p>
+          <p className="text-xs text-gray-500">{t('payrollTotal')}</p>
+          <p className="text-2xl font-bold text-purple-700">{formatMontant(totalMasseSalariale, devise)}</p>
         </div>
       </div>
 
       <div className="bg-white rounded-xl shadow-sm overflow-x-auto">
         {lignes.length === 0 ? (
-          <p className="p-6 text-sm text-gray-500 text-center">Aucun professeur actif.</p>
+          <p className="p-6 text-sm text-gray-500 text-center">{t('noActiveTeachers')}</p>
         ) : (
           <table className="w-full text-xs">
             <thead className="bg-gray-50 border-b">
               <tr>
-                <th className="p-2 text-left sticky left-0 bg-gray-50">Professeur</th>
-                <th className="p-2 text-center">Taux/h</th>
+                <th className="p-2 text-left sticky left-0 bg-gray-50">{t('colTeacher')}</th>
+                <th className="p-2 text-center">{t('colRate')}</th>
                 {MOIS.map((m) => (
-                  <th key={m} className="p-2 text-center">{MOIS_LABELS[m]}</th>
+                  <th key={m} className="p-2 text-center">{t(`month_${m.toLowerCase()}`)}</th>
                 ))}
-                <th className="p-2 text-center">Total payé</th>
-                <th className="p-2 text-center">Action</th>
+                <th className="p-2 text-center">{t('colTotalPaid')}</th>
+                <th className="p-2 text-center">{t('colAction')}</th>
               </tr>
             </thead>
             <tbody>
@@ -118,9 +116,9 @@ export default async function ComptabiliteProfesseursPage() {
                   </td>
                   <td className="p-2 text-center">
                     {l.tauxHoraire > 0 ? (
-                      `${l.tauxHoraire} DT`
+                      formatMontant(l.tauxHoraire, devise)
                     ) : (
-                      <span className="text-amber-600">Non défini</span>
+                      <span className="text-amber-600">{t('notDefined')}</span>
                     )}
                   </td>
                   {MOIS.map((m) => (
@@ -129,7 +127,7 @@ export default async function ComptabiliteProfesseursPage() {
                     </td>
                   ))}
                   <td className="p-2 text-center font-medium text-purple-700">
-                    {l.totalPaye.toFixed(0)} DT
+                    {formatMontant(l.totalPaye, devise)}
                   </td>
                   <td className="p-2 text-center">
                     {l.tarifId ? (

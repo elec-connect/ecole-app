@@ -1,8 +1,11 @@
 import { getPrismaDynamic } from '@/lib/prisma-dynamic';
 import { getSession } from '@/lib/auth';
+import { getConfig } from '@/lib/config';
 import { redirect } from 'next/navigation';
 import { revalidatePath } from 'next/cache';
 import Link from 'next/link';
+import { getTranslations, getFormatter } from 'next-intl/server';
+import { formatMontant } from '@/lib/currency';
 
 export const dynamic = 'force-dynamic';
 
@@ -11,12 +14,6 @@ const MOIS = [
   'JANVIER', 'FEVRIER', 'MARS', 'AVRIL',
   'MAI', 'JUIN', 'JUILLET', 'AOUT',
 ] as const;
-
-const MOIS_LABELS: Record<string, string> = {
-  SEPTEMBRE: 'Septembre', OCTOBRE: 'Octobre', NOVEMBRE: 'Novembre', DECEMBRE: 'Décembre',
-  JANVIER: 'Janvier', FEVRIER: 'Février', MARS: 'Mars', AVRIL: 'Avril',
-  MAI: 'Mai', JUIN: 'Juin', JUILLET: 'Juillet', AOUT: 'Août',
-};
 
 async function basculerPaiement(formData: FormData) {
   'use server';
@@ -58,6 +55,8 @@ export default async function PaiementsPage({
 }: {
   params: Promise<{ fraisId: string }>;
 }) {
+  const t = await getTranslations('AdminComptaPaiements');
+  const format = await getFormatter();
   const { fraisId } = await params;
   const session = await getSession();
   if (!session || (session.role !== 'ADMIN' && session.role !== 'SUPER_ADMIN')) {
@@ -65,6 +64,9 @@ export default async function PaiementsPage({
   }
 
   const db = await getPrismaDynamic();
+  const config = await getConfig();
+  const devise = (config as any).devise ?? 'DT';
+
   const frais = await db.fraisScolarite.findUnique({
     where: { id: fraisId },
     include: {
@@ -83,7 +85,7 @@ export default async function PaiementsPage({
   return (
     <div className="max-w-3xl mx-auto space-y-6">
       <Link href="/admin/comptabilite" className="text-sm text-blue-600 hover:underline">
-        ← Retour à la comptabilité
+        ← {t('backToAccounting')}
       </Link>
 
       <div className="bg-white p-6 rounded-xl shadow-sm border">
@@ -93,27 +95,25 @@ export default async function PaiementsPage({
         <p className="text-sm text-gray-500">{frais.eleve.email}</p>
         <div className="mt-4 grid grid-cols-3 gap-4 text-center">
           <div>
-            <p className="text-xs text-gray-500">Mensuel</p>
-            <p className="text-lg font-bold">{frais.montantMensuel} DT</p>
+            <p className="text-xs text-gray-500">{t('monthly')}</p>
+            <p className="text-lg font-bold">{formatMontant(frais.montantMensuel, devise)}</p>
           </div>
           <div>
-            <p className="text-xs text-gray-500">Payé</p>
-            <p className="text-lg font-bold text-green-600">{totalPaye.toFixed(0)} DT</p>
+            <p className="text-xs text-gray-500">{t('paid')}</p>
+            <p className="text-lg font-bold text-green-600">{formatMontant(totalPaye, devise)}</p>
           </div>
           <div>
-            <p className="text-xs text-gray-500">Reste</p>
+            <p className="text-xs text-gray-500">{t('remaining')}</p>
             <p className={`text-lg font-bold ${reste > 0 ? 'text-red-600' : 'text-green-600'}`}>
-              {reste.toFixed(0)} DT
+              {formatMontant(reste, devise)}
             </p>
           </div>
         </div>
       </div>
 
       <div className="bg-white p-6 rounded-xl shadow-sm border">
-        <h2 className="font-semibold mb-3">📅 Paiements mensuels</h2>
-        <p className="text-xs text-gray-500 mb-3">
-          Cliquez sur un mois pour marquer comme payé / impayé. Un reçu PDF est généré automatiquement.
-        </p>
+        <h2 className="font-semibold mb-3">📅 {t('monthlyPayments')}</h2>
+        <p className="text-xs text-gray-500 mb-3">{t('clickHint')}</p>
         <div className="grid grid-cols-3 md:grid-cols-4 gap-2">
           {MOIS.map((m) => {
             const paiement = moisPayes.get(m);
@@ -130,7 +130,7 @@ export default async function PaiementsPage({
                       : 'bg-red-50 text-red-700 hover:bg-red-100'
                   }`}
                 >
-                  <div className="font-bold">{MOIS_LABELS[m]}</div>
+                  <div className="font-bold">{t(`month_${m.toLowerCase()}`)}</div>
                   <div className="text-lg">{paiement ? '✅' : '❌'}</div>
                 </button>
               </form>
@@ -141,19 +141,20 @@ export default async function PaiementsPage({
 
       {moisPayes.size > 0 && (
         <div className="bg-white p-6 rounded-xl shadow-sm border">
-          <h2 className="font-semibold mb-3">🧾 Reçus générés</h2>
+          <h2 className="font-semibold mb-3">🧾 {t('receiptsTitle')}</h2>
           <div className="space-y-2">
             {Array.from(moisPayes.values()).map((p) => (
               <div key={p.id} className="flex items-center justify-between p-2 bg-gray-50 rounded">
                 <span className="text-sm">
-                  {MOIS_LABELS[p.mois]} — {p.montant} DT — {p.datePaiement.toLocaleDateString('fr-FR')}
+                  {t(`month_${p.mois.toLowerCase()}`)} — {formatMontant(p.montant, devise)} —{' '}
+                  {format.dateTime(new Date(p.datePaiement), { dateStyle: 'short' })}
                 </span>
                 <Link
                   href={`/api/comptabilite/recu/${p.id}`}
                   target="_blank"
                   className="text-blue-600 hover:underline text-xs font-medium"
                 >
-                  📄 Télécharger PDF
+                  📄 {t('downloadPdf')}
                 </Link>
               </div>
             ))}
